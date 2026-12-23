@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0B0F19" />
+  <meta name="description" content="نظام إدارة صالة بلايستيشن محلي بالكامل بدون إنترنت - إدارة الشاشات، المؤقتات، الطلبات، والورديات" />
+  <title>PS Lounge Manager — نظام إدارة صالة بلايستيشن</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <!-- Subtle ambient PS-inspired background glow (pure CSS, offline) -->
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="ambient-orb ambient-orb--blue"></div>
+    <div class="ambient-orb ambient-orb--cyan"></div>
+  </div>
+
+  <!-- ================= Top Header ================= -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <!-- Inline SVG PlayStation-inspired geometric glyph -->
+          <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="2" y="2" width="32" height="32" rx="9" fill="url(#psGrad)" />
+            <path d="M18 8.5L22.5 16H13.5L18 8.5Z" stroke="#fff" stroke-width="1.9" stroke-linejoin="round" />
+            <circle cx="24.5" cy="23.5" r="3.2" stroke="#00E5FF" stroke-width="1.9" />
+            <path d="M9.5 20.5L14.5 25.5M14.5 20.5L9.5 25.5" stroke="#fff" stroke-width="1.9" stroke-linecap="round" />
+            <defs>
+              <linearGradient id="psGrad" x1="2" y1="2" x2="34" y2="34" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#0070D1" />
+                <stop offset="1" stop-color="#0A2E66" />
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1 id="header-lounge-name">صالة بلايستيشن برو</h1>
+          <div class="brand-meta">
+            <span class="shift-pill" id="header-shift-pill">الوردية #1</span>
+            <span class="offline-pill" title="يعمل محلياً بالكامل بدون إنترنت">
+              <span class="offline-dot"></span>
+              محلي 100%
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Primary Navigation Tabs -->
+      <nav class="main-nav" aria-label="التنقل الرئيسي">
+        <button type="button" class="nav-tab is-active" data-view="dashboard" aria-current="page">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1.5" />
+            <rect x="14" y="3" width="7" height="7" rx="1.5" />
+            <rect x="3" y="14" width="7" height="7" rx="1.5" />
+            <rect x="14" y="14" width="7" height="7" rx="1.5" />
+          </svg>
+          <span>الشاشات</span>
+        </button>
+
+        <button type="button" class="nav-tab" data-view="ledger" id="nav-ledger-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M18 8h1a4 4 0 0 1 0 8h-1" />
+            <path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z" />
+            <line x1="6" y1="1" x2="6" y2="4" />
+            <line x1="10" y1="1" x2="10" y2="4" />
+            <line x1="14" y1="1" x2="14" y2="4" />
+          </svg>
+          <span>المأكولات والمشروبات</span>
+        </button>
+
+        <button type="button" class="nav-tab" data-view="history">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <line x1="18" y1="20" x2="18" y2="10" />
+            <line x1="12" y1="20" x2="12" y2="4" />
+            <line x1="6" y1="20" x2="6" y2="14" />
+          </svg>
+          <span>ملخص الوردية والسجل</span>
+        </button>
+      </nav>
+
+      <!-- Header Utility Actions -->
+      <div class="header-actions">
+        <div class="live-clock tabular-nums" id="header-clock" aria-label="الوقت الحالي">--:--:--</div>
+
+        <button type="button" class="icon-btn" id="btn-sound-toggle" title="كتم / تفعيل صوت التنبيهات" aria-pressed="false">
+          <svg class="icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+          </svg>
+          <svg class="icon-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+            <line x1="23" y1="9" x2="17" y2="15" />
+            <line x1="17" y1="9" x2="23" y2="15" />
+          </svg>
+        </button>
+
+        <button type="button" class="icon-btn" id="btn-open-settings" title="الإعدادات وإدارة الصالة">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ================= Main Content ================= -->
+  <main class="app-main">
+    <!-- ========== VIEW 1: Screens Dashboard ========== -->
+    <section id="view-dashboard" class="view is-active" aria-label="لوحة الشاشات">
+      <!-- Live KPI Summary Bar -->
+      <div class="kpi-grid">
+        <div class="kpi-card kpi-card--active">
+          <div class="kpi-label">شاشات نشطة</div>
+          <div class="kpi-value tabular-nums" id="kpi-active-count">0</div>
+          <div class="kpi-sub" id="kpi-active-sub">من إجمالي 0 شاشة</div>
+        </div>
+        <div class="kpi-card kpi-card--available">
+          <div class="kpi-label">شاشات متاحة</div>
+          <div class="kpi-value tabular-nums" id="kpi-available-count">0</div>
+          <div class="kpi-sub">جاهزة للبدء فوراً</div>
+        </div>
+        <div class="kpi-card kpi-card--warning">
+          <div class="kpi-label">توشك على الانتهاء / منتهية</div>
+          <div class="kpi-value tabular-nums" id="kpi-expiring-count">0</div>
+          <div class="kpi-sub">تنبيه تلقائي قبل 5 دقائق</div>
+        </div>
+        <div class="kpi-card kpi-card--revenue">
+          <div class="kpi-label">إيرادات الوردية الحالية</div>
+          <div class="kpi-value tabular-nums" id="kpi-shift-revenue">0.00</div>
+          <div class="kpi-sub" id="kpi-shift-sub">0 جلسة مكتملة</div>
+        </div>
+      </div>
+
+      <!-- Filter & Quick Actions Toolbar -->
+      <div class="toolbar">
+        <div class="filter-pills" role="group" aria-label="تصفية الشاشات">
+          <button type="button" class="filter-pill is-active" data-screen-filter="all">
+            الكل <span class="pill-count tabular-nums" id="fc-all">0</span>
+          </button>
+          <button type="button" class="filter-pill" data-screen-filter="active">
+            نشط <span class="pill-count tabular-nums" id="fc-active">0</span>
+          </button>
+          <button type="button" class="filter-pill" data-screen-filter="available">
+            متاح <span class="pill-count tabular-nums" id="fc-available">0</span>
+          </button>
+          <button type="button" class="filter-pill filter-pill--warning" data-screen-filter="warning">
+            ينتهي قريباً <span class="pill-count tabular-nums" id="fc-warning">0</span>
+          </button>
+        </div>
+
+        <div class="toolbar-right">
+          <div class="rates-strip" id="rates-strip" title="التسعيرة الموحدة"></div>
+          <div class="add-screen-inline">
+            <input type="text" id="add-screen-name-input" class="input input--sm" placeholder="اسم الشاشة (اختياري)" maxlength="30" aria-label="اسم الشاشة الجديدة" />
+            <button type="button" class="btn btn--primary btn--sm" id="btn-add-screen">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
+              </svg>
+              إضافة شاشة
+            </button>
+          </div>
+          <button type="button" class="btn btn--secondary btn--sm" id="btn-setup-quick">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <line x1="4" y1="21" x2="4" y2="14" /><line x1="4" y1="10" x2="4" y2="3" />
+              <line x1="12" y1="21" x2="12" y2="12" /><line x1="12" y1="8" x2="12" y2="3" />
+              <line x1="20" y1="21" x2="20" y2="16" /><line x1="20" y1="12" x2="20" y2="3" />
+              <line x1="1" y1="14" x2="7" y2="14" /><line x1="9" y1="8" x2="15" y2="8" /><line x1="17" y1="16" x2="23" y2="16" />
+            </svg>
+            إعداد الصالة
+          </button>
+        </div>
+      </div>
+
+      <!-- Screens Grid -->
+      <div class="screens-grid" id="screens-grid" aria-live="polite"></div>
+    </section>
+
+    <!-- ========== VIEW 2: Food & Drinks Ledger ========== -->
+    <section id="view-ledger" class="view" aria-label="دفتر المأكولات والمشروبات" hidden>
+      <div class="section-header">
+        <div>
+          <h2>دفتر المأكولات والمشروبات</h2>
+          <p class="muted">متابعة جميع الطلبات المرتبطة بالشاشات أو الطلبات المباشرة للوردية الحالية</p>
+        </div>
+        <button type="button" class="btn btn--primary" id="btn-add-standalone-order">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
+          </svg>
+          طلب جديد
+        </button>
+      </div>
+
+      <div class="kpi-grid kpi-grid--3">
+        <div class="kpi-card">
+          <div class="kpi-label">إجمالي طلبات الوردية</div>
+          <div class="kpi-value tabular-nums" id="ledger-total-orders">0</div>
+          <div class="kpi-sub">نشط + مدفوع + مؤرشف</div>
+        </div>
+        <div class="kpi-card kpi-card--warning">
+          <div class="kpi-label">مضاف للفواتير (لم يُدفع بعد)</div>
+          <div class="kpi-value tabular-nums" id="ledger-unpaid-total">0.00</div>
+          <div class="kpi-sub">على الشاشات النشطة الآن</div>
+        </div>
+        <div class="kpi-card kpi-card--available">
+          <div class="kpi-label">مدفوع فوراً / مُحصّل</div>
+          <div class="kpi-value tabular-nums" id="ledger-paid-total">0.00</div>
+          <div class="kpi-sub">ضمن إيرادات الوردية الحالية</div>
+        </div>
+      </div>
+
+      <!-- Always-Visible Food & Drinks Menu (Inline Price Edit & Delete) -->
+      <div class="panel menu-live-panel">
+        <div class="panel-header">
+          <div>
+            <h3>قائمة المأكولات والمشروبات</h3>
+            <p class="muted text-sm">عدّل سعر أي صنف مباشرة (Enter أو عند الخروج من الحقل) ليتم الحفظ وتحديث الطلبات غير المدفوعة تلقائياً</p>
+          </div>
+        </div>
+
+        <!-- Quick Inline Add Product Form -->
+        <div class="menu-inline-add">
+          <div class="field">
+            <label for="ledger-menu-name">اسم الصنف الجديد</label>
+            <input type="text" id="ledger-menu-name" class="input input--sm" placeholder="مثال: برجر، شيبسي، قهوة..." maxlength="50" />
+          </div>
+          <div class="field field--menu-price">
+            <label for="ledger-menu-price">السعر</label>
+            <input type="number" id="ledger-menu-price" class="input input--sm tabular-nums" min="0" step="0.5" placeholder="0" />
+          </div>
+          <div class="field field--menu-cat">
+            <label for="ledger-menu-cat">القسم</label>
+            <select id="ledger-menu-cat" class="input input--sm">
+              <option value="سناكس">المأكولات (سناكس)</option>
+              <option value="مأكولات">المأكولات</option>
+              <option value="مشروبات باردة">المشروبات (باردة)</option>
+              <option value="مشروبات ساخنة">المشروبات (ساخنة)</option>
+              <option value="مشروبات">المشروبات</option>
+            </select>
+          </div>
+          <button type="button" class="btn btn--primary btn--sm" id="btn-ledger-add-menu">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+              <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+            إضافة صنف
+          </button>
+        </div>
+
+        <div class="menu-sections-grid">
+          <!-- Food Section -->
+          <div class="menu-section">
+            <div class="menu-section__head">
+              <h4>المأكولات</h4>
+              <span class="badge tabular-nums" id="ledger-food-count">0</span>
+            </div>
+            <div class="menu-items-list" id="ledger-food-list"></div>
+          </div>
+
+          <!-- Drinks Section -->
+          <div class="menu-section">
+            <div class="menu-section__head">
+              <h4>المشروبات</h4>
+              <span class="badge tabular-nums" id="ledger-drinks-count">0</span>
+            </div>
+            <div class="menu-items-list" id="ledger-drinks-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h3>سجل الطلبات الحالية (الوردية النشطة)</h3>
+          <div class="filter-pills">
+            <button type="button" class="filter-pill is-active" data-ledger-filter="all">الكل</button>
+            <button type="button" class="filter-pill" data-ledger-filter="unpaid">مضاف للفاتورة</button>
+            <button type="button" class="filter-pill" data-ledger-filter="paid">مدفوع فوراً</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>الوقت</th>
+                <th>الشاشة / الجهة</th>
+                <th>العميل</th>
+                <th>الصنف</th>
+                <th>الكمية</th>
+                <th>سعر الوحدة</th>
+                <th>الإجمالي</th>
+                <th>الحالة</th>
+                <th>إجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="ledger-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== VIEW 3: Daily Shift Summary & History ========== -->
+    <section id="view-history" class="view" aria-label="ملخص الوردية والسجل" hidden>
+      <div class="section-header">
+        <div>
+          <h2>ملخص الوردية والسجل</h2>
+          <p class="muted">أرشيف الجلسات المكتملة مع تفصيل إيرادات اللعب والمأكولات والمشروبات</p>
+        </div>
+        <div class="header-btn-group">
+          <button type="button" class="btn btn--secondary" id="btn-export-backup-history">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+            تصدير نسخة احتياطية
+          </button>
+          <button type="button" class="btn btn--danger" id="btn-reset-shift">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <polyline points="23 4 23 10 17 10" />
+              <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+            </svg>
+            إنهاء وبدء وردية جديدة
+          </button>
+        </div>
+      </div>
+
+      <!-- History Filters -->
+      <div class="panel filter-bar">
+        <div class="field-inline">
+          <label for="history-date-filter">التاريخ</label>
+          <input type="date" id="history-date-filter" class="input" />
+        </div>
+        <div class="field-inline">
+          <label for="history-shift-filter">الوردية</label>
+          <select id="history-shift-filter" class="input"></select>
+        </div>
+        <div class="field-inline field-inline--grow">
+          <label for="history-search-filter">بحث</label>
+          <input type="search" id="history-search-filter" class="input" placeholder="ابحث باسم العميل أو رقم الشاشة..." />
+        </div>
+        <button type="button" class="btn btn--ghost btn--sm" id="btn-clear-history-filters">عرض الكل</button>
+      </div>
+
+      <!-- Breakdown KPI Cards -->
+      <div class="kpi-grid">
+        <div class="kpi-card kpi-card--revenue">
+          <div class="kpi-label">إجمالي الإيرادات (الصافي)</div>
+          <div class="kpi-value tabular-nums" id="hist-total-revenue">0.00</div>
+          <div class="kpi-sub" id="hist-discount-sub">الخصومات: 0.00</div>
+        </div>
+        <div class="kpi-card kpi-card--active">
+          <div class="kpi-label">إيرادات اللعب</div>
+          <div class="kpi-value tabular-nums" id="hist-gaming-revenue">0.00</div>
+          <div class="kpi-sub" id="hist-playtime-sub">إجمالي الوقت: 00:00</div>
+        </div>
+        <div class="kpi-card kpi-card--cyan" id="hist-fb-kpi-card">
+          <div class="kpi-label">إيرادات المأكولات والمشروبات</div>
+          <div class="kpi-value tabular-nums" id="hist-fb-revenue">0.00</div>
+          <div class="kpi-sub" id="hist-fb-sub">مضاف للفاتورة + مدفوع فوراً</div>
+        </div>
+        <div class="kpi-card kpi-card--available">
+          <div class="kpi-label">عدد الجلسات المكتملة</div>
+          <div class="kpi-value tabular-nums" id="hist-sessions-count">0</div>
+          <div class="kpi-sub" id="hist-avg-sub">متوسط الجلسة: 0.00</div>
+        </div>
+      </div>
+
+      <!-- Revenue Split Visual Bar -->
+      <div class="panel revenue-bar-panel">
+        <div class="revenue-bar-meta">
+          <span class="rev-legend"><span class="dot dot--blue"></span> إيرادات اللعب <strong class="tabular-nums" id="rev-pct-gaming">0%</strong></span>
+          <span class="rev-legend" id="rev-legend-fb"><span class="dot dot--cyan"></span> المأكولات والمشروبات <strong class="tabular-nums" id="rev-pct-fb">0%</strong></span>
+        </div>
+        <div class="revenue-progress">
+          <div class="revenue-progress__gaming" id="rev-bar-gaming" style="width: 0%"></div>
+          <div class="revenue-progress__fb" id="rev-bar-fb" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <!-- Archived Sessions Table -->
+      <div class="panel">
+        <div class="panel-header">
+          <h3>سجل الجلسات والعمليات المؤرشفة</h3>
+          <button type="button" class="btn btn--ghost btn--sm text-danger" id="btn-clear-all-history">مسح السجل بالكامل</button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>التاريخ / الوقت</th>
+                <th>الوردية</th>
+                <th>الشاشة</th>
+                <th>العميل</th>
+                <th>المدة / النوع</th>
+                <th>اللعب</th>
+                <th class="col-fb">الطلبات</th>
+                <th>الخصم</th>
+                <th>الصافي</th>
+              </tr>
+            </thead>
+            <tbody id="history-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ================= MODAL 1: Per-Screen Workspace ================= -->
+  <div class="modal-backdrop" id="modal-screen" role="dialog" aria-modal="true" aria-labelledby="ws-screen-title" hidden>
+    <div class="modal modal--workspace">
+      <div class="modal-header">
+        <div class="ws-title-group">
+          <span class="ws-screen-badge tabular-nums" id="ws-screen-number">01</span>
+          <div>
+            <h2 id="ws-screen-title">شاشة 1</h2>
+            <div class="ws-status-row">
+              <span class="status-badge" id="ws-status-badge">متاح</span>
+              <span class="muted text-sm" id="ws-started-at-label"></span>
+            </div>
+          </div>
+        </div>
+        <div class="header-btn-group">
+          <button type="button" class="icon-btn icon-btn--danger" id="ws-btn-delete-screen" title="حذف هذه الشاشة" aria-label="حذف هذه الشاشة">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <polyline points="3 6 5 6 21 6" />
+              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+              <path d="M10 11v6M14 11v6" />
+              <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+            </svg>
+          </button>
+          <button type="button" class="icon-btn modal-close" data-close-modal="modal-screen" aria-label="إغلاق">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="modal-body workspace-grid" id="ws-grid-layout">
+        <!-- Column 1: Session Control & Timer -->
+        <div class="ws-col ws-col--control">
+          <!-- Client Nickname -->
+          <div class="field">
+            <label for="ws-client-name">اسم العميل / اللقب</label>
+            <input type="text" id="ws-client-name" class="input" placeholder="مثال: أحمد، أبو علي، طاولة الشباب..." maxlength="50" />
+          </div>
+
+          <!-- Big Timer Display Card -->
+          <div class="ws-timer-card" id="ws-timer-card">
+            <div class="ws-timer-label" id="ws-timer-label">جاهز للبدء</div>
+            <div class="ws-timer-digits tabular-nums" id="ws-timer-digits">00:00:00</div>
+            <div class="ws-timer-sub tabular-nums" id="ws-timer-sub">اختر نوع الجلسة ثم اضغط بدء</div>
+            <div class="ws-progress-track" id="ws-progress-track" hidden>
+              <div class="ws-progress-fill" id="ws-progress-fill"></div>
+            </div>
+          </div>
+
+          <!-- Unified Editable Hourly Rate Control -->
+          <div class="ws-rate-control">
+            <div class="ws-rate-field">
+              <label for="ws-hourly-rate-input">سعر الساعة</label>
+              <div class="ws-rate-input-wrap">
+                <input type="number" id="ws-hourly-rate-input" class="input input--sm tabular-nums" min="0" step="0.5" value="30" />
+                <span class="ws-rate-unit" id="ws-rate-currency">ج.م</span>
+              </div>
+            </div>
+            <div class="ws-rate-summary">
+              <span class="muted text-sm">سعر نص الساعة</span>
+              <strong class="tabular-nums" id="ws-half-rate-display">15.00 ج.م</strong>
+            </div>
+          </div>
+
+          <!-- Session Type Selector (Visible when idle) -->
+          <div class="field" id="ws-session-type-group">
+            <label>نوع الجلسة</label>
+            <div class="segment-group">
+              <button type="button" class="segment-btn is-active" data-session-type="30m">
+                <span class="seg-title">30 دقيقة</span>
+                <span class="seg-rate tabular-nums" id="ws-type-rate-30">15.00 ج.م</span>
+              </button>
+              <button type="button" class="segment-btn" data-session-type="60m">
+                <span class="seg-title">ساعة واحدة</span>
+                <span class="seg-rate tabular-nums" id="ws-type-rate-60">30.00 ج.م</span>
+              </button>
+              <button type="button" class="segment-btn" data-session-type="open">
+                <span class="seg-title">وقت مفتوح</span>
+                <span class="seg-rate">تصاعدي</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Primary Action Controls -->
+          <div class="ws-actions">
+            <button type="button" class="btn btn--primary btn--lg" id="ws-btn-start">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <polygon points="5 3 19 12 5 21 5 3" />
+              </svg>
+              بدء الجلسة
+            </button>
+
+            <div class="ws-active-controls" id="ws-active-controls" hidden>
+              <button type="button" class="btn btn--warning" id="ws-btn-pause">
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <rect x="6" y="4" width="4" height="16" rx="1" /><rect x="14" y="4" width="4" height="16" rx="1" />
+                </svg>
+                <span id="ws-pause-label">إيقاف مؤقت</span>
+              </button>
+
+              <button type="button" class="btn btn--secondary" id="ws-btn-add15" title="تمديد المؤقت 15 دقيقة">
+                +15 د
+              </button>
+
+              <button type="button" class="btn btn--secondary" id="ws-btn-add30" title="تمديد المؤقت 30 دقيقة">
+                +30 د
+              </button>
+
+              <button type="button" class="btn btn--ghost" id="ws-btn-switch">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <polyline points="17 1 21 5 17 9" /><path d="M3 11V9a4 4 0 0 1 4-4h14" />
+                  <polyline points="7 23 3 19 7 15" /><path d="M21 13v2a4 4 0 0 1-4 4H3" />
+                </svg>
+                نقل الشاشة
+              </button>
+            </div>
+          </div>
+
+          <!-- Live Bill Breakdown Card -->
+          <div class="bill-card">
+            <div class="bill-card__title">ملخص الحساب المباشر</div>
+            <div class="bill-row">
+              <span>تكلفة اللعب</span>
+              <strong class="tabular-nums" id="ws-bill-play">0.00</strong>
+            </div>
+            <div class="bill-row" id="ws-bill-fb-row">
+              <span>طلبات غير مدفوعة (مضافة للفاتورة)</span>
+              <strong class="tabular-nums" id="ws-bill-fb-unpaid">0.00</strong>
+            </div>
+            <div class="bill-row bill-row--subtle" id="ws-bill-fb-paid-row" hidden>
+              <span>طلبات مدفوعة مسبقاً (لا تُضاف)</span>
+              <span class="tabular-nums" id="ws-bill-fb-paid">0.00</span>
+            </div>
+            <div class="bill-row bill-row--discount">
+              <label for="ws-discount-input">خصم اختياري</label>
+              <div class="discount-input-wrap">
+                <input type="number" id="ws-discount-input" class="input input--sm tabular-nums" min="0" step="0.5" value="0" aria-label="قيمة الخصم" />
+              </div>
+            </div>
+            <div class="bill-divider"></div>
+            <div class="bill-row bill-row--total">
+              <span>الإجمالي النهائي</span>
+              <strong class="tabular-nums bill-total-value" id="ws-bill-total">0.00</strong>
+            </div>
+
+            <button type="button" class="btn btn--success btn--lg btn--block" id="ws-btn-settle" hidden>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
+              إنهاء الجلسة وتصفية الحساب
+            </button>
+          </div>
+        </div>
+
+        <!-- Column 2: Food & Drinks Orders (Hidden if F&B module OFF) -->
+        <div class="ws-col ws-col--fb" id="ws-fb-column">
+          <div class="ws-box-header">
+            <h3>طلبات المأكولات والمشروبات</h3>
+            <span class="badge tabular-nums" id="ws-fb-count-badge">0 طلب</span>
+          </div>
+
+          <!-- Quick Add Order Form -->
+          <div class="order-form-card">
+            <div class="cat-pills" id="ws-menu-cats"></div>
+            <div class="quick-menu-grid" id="ws-quick-menu"></div>
+
+            <div class="order-form-fields">
+              <!-- Side-by-side Row: Item + Requester/Client Name -->
+              <div class="field-row field-row--pair">
+                <div class="field">
+                  <label for="ws-order-item-name">الصنف</label>
+                  <input type="text" id="ws-order-item-name" class="input input--sm" list="ws-menu-datalist" placeholder="اختر من القائمة أو اكتب صنفاً..." autocomplete="off" />
+                  <datalist id="ws-menu-datalist"></datalist>
+                </div>
+                <div class="field">
+                  <label for="ws-order-requester">اسم طالب الطلب</label>
+                  <input type="text" id="ws-order-requester" class="input input--sm" placeholder="مثال: أحمد، محمد..." maxlength="50" />
+                </div>
+              </div>
+
+              <div class="field-row">
+                <div class="field field--price">
+                  <label for="ws-order-price">السعر</label>
+                  <input type="number" id="ws-order-price" class="input input--sm tabular-nums" min="0" step="0.5" placeholder="0" />
+                </div>
+                <div class="field field--qty">
+                  <label for="ws-order-qty">الكمية</label>
+                  <div class="qty-stepper">
+                    <button type="button" id="ws-qty-dec" aria-label="إنقاص">−</button>
+                    <input type="number" id="ws-order-qty" class="tabular-nums" min="1" value="1" />
+                    <button type="button" id="ws-qty-inc" aria-label="زيادة">+</button>
+                  </div>
+                </div>
+                <div class="field field--grow">
+                  <label>حالة الدفع</label>
+                  <div class="segment-group segment-group--sm" id="ws-order-pay-status">
+                    <button type="button" class="segment-btn is-active" data-pay-status="unpaid">مضاف للفاتورة</button>
+                    <button type="button" class="segment-btn" data-pay-status="paid">مدفوع فوراً</button>
+                  </div>
+                </div>
+              </div>
+
+              <button type="button" class="btn btn--primary btn--sm btn--block" id="ws-btn-add-order">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
+                </svg>
+                إضافة الطلب
+              </button>
+            </div>
+          </div>
+
+          <!-- Active Screen Orders List -->
+          <div class="ws-orders-list" id="ws-orders-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL 2: Settings & Store Setup ================= -->
+  <div class="modal-backdrop" id="modal-settings" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
+    <div class="modal modal--lg">
+      <div class="modal-header">
+        <div>
+          <h2 id="settings-title">إعدادات الصالة والنظام</h2>
+          <p class="muted text-sm">جميع الإعدادات والبيانات تُحفظ تلقائياً على جهازك</p>
+        </div>
+        <button type="button" class="icon-btn modal-close" data-close-modal="modal-settings" aria-label="إغلاق">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal-tabs" role="tablist">
+        <button type="button" class="modal-tab is-active" data-settings-tab="general" role="tab">الصالة والأسعار</button>
+        <button type="button" class="modal-tab" data-settings-tab="menu" role="tab">قائمة المأكولات والمشروبات</button>
+        <button type="button" class="modal-tab" data-settings-tab="backup" role="tab">النسخ الاحتياطي</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- Tab 1: General & Rates -->
+        <div class="settings-pane is-active" data-settings-pane="general">
+          <div class="form-grid">
+            <div class="field">
+              <label for="set-lounge-name">اسم الصالة</label>
+              <input type="text" id="set-lounge-name" class="input" maxlength="60" />
+            </div>
+            <div class="field">
+              <label for="set-currency">العملة</label>
+              <input type="text" id="set-currency" class="input" maxlength="10" placeholder="ج.م / ر.س / د.إ" />
+            </div>
+            <div class="field">
+              <label>إدارة الشاشات</label>
+              <p class="muted text-sm" id="set-screen-summary">يمكنك إضافة أو حذف أي شاشة مباشرة من لوحة الشاشات الرئيسية.</p>
+            </div>
+            <div class="field">
+              <label>اختبار صوت التنبيه</label>
+              <button type="button" class="btn btn--secondary btn--block" id="btn-test-sound">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                  <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                </svg>
+                تجربة نغمة الـ 5 دقائق
+              </button>
+            </div>
+          </div>
+
+          <h3 class="sub-heading">التسعيرة الموحدة</h3>
+          <div class="form-grid">
+            <div class="field">
+              <label for="set-hourly-rate">سعر الساعة</label>
+              <input type="number" id="set-hourly-rate" class="input tabular-nums" min="0" step="0.5" value="30" />
+            </div>
+            <div class="field">
+              <label for="set-half-hour-rate">سعر نص الساعة (يُحسب تلقائياً كنصف الساعة)</label>
+              <input type="number" id="set-half-hour-rate" class="input tabular-nums" min="0" step="0.5" value="15" />
+            </div>
+          </div>
+
+          <div class="toggle-card">
+            <div>
+              <strong>وحدة المأكولات والمشروبات</strong>
+              <p class="muted text-sm">قم بإيقافها إذا كانت الصالة مخصصة للعب فقط بدون كافيتريا</p>
+            </div>
+            <label class="switch" aria-label="تفعيل وحدة المأكولات والمشروبات">
+              <input type="checkbox" id="set-fb-enabled" />
+              <span class="switch-slider"></span>
+            </label>
+          </div>
+
+          <div class="modal-footer-inline">
+            <button type="button" class="btn btn--primary" id="btn-save-settings">حفظ الإعدادات</button>
+          </div>
+        </div>
+
+        <!-- Tab 2: Menu Items Manager -->
+        <div class="settings-pane" data-settings-pane="menu" hidden>
+          <div class="menu-add-card">
+            <h3 class="sub-heading" id="menu-form-heading">إضافة صنف جديد</h3>
+            <div class="form-grid form-grid--menu">
+              <div class="field">
+                <label for="menu-item-name">اسم الصنف</label>
+                <input type="text" id="menu-item-name" class="input" placeholder="مثال: قهوة تركي، بيبسي، شيبسي..." />
+              </div>
+              <div class="field">
+                <label for="menu-item-price">السعر</label>
+                <input type="number" id="menu-item-price" class="input tabular-nums" min="0" step="0.5" placeholder="0" />
+              </div>
+              <div class="field">
+                <label for="menu-item-category">التصنيف</label>
+                <select id="menu-item-category" class="input">
+                  <option value="مشروبات باردة">مشروبات باردة</option>
+                  <option value="مشروبات ساخنة">مشروبات ساخنة</option>
+                  <option value="سناكس">سناكس</option>
+                  <option value="أخرى">أخرى</option>
+                </select>
+              </div>
+            </div>
+            <div class="header-btn-group">
+              <button type="button" class="btn btn--primary btn--sm" id="btn-save-menu-item">إضافة للقائمة</button>
+              <button type="button" class="btn btn--ghost btn--sm" id="btn-cancel-menu-edit" hidden>إلغاء التعديل</button>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>الصنف</th>
+                  <th>التصنيف</th>
+                  <th>السعر</th>
+                  <th>إجراءات</th>
+                </tr>
+              </thead>
+              <tbody id="settings-menu-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Tab 3: JSON Backup Import / Export -->
+        <div class="settings-pane" data-settings-pane="backup" hidden>
+          <div class="backup-grid">
+            <div class="backup-card">
+              <div class="backup-icon backup-icon--blue" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="7 10 12 15 17 10" />
+                  <line x1="12" y1="15" x2="12" y2="3" />
+                </svg>
+              </div>
+              <h3>تصدير نسخة احتياطية (JSON)</h3>
+              <p class="muted text-sm">احفظ ملفاً كاملاً يحتوي على الإعدادات، قائمة الأصناف، الجلسات النشطة، وسجل الورديات.</p>
+              <button type="button" class="btn btn--primary" id="btn-export-json">تحميل ملف النسخة الاحتياطية</button>
+            </div>
+
+            <div class="backup-card">
+              <div class="backup-icon backup-icon--cyan" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="17 8 12 3 7 8" />
+                  <line x1="12" y1="3" x2="12" y2="15" />
+                </svg>
+              </div>
+              <h3>استيراد نسخة احتياطية (JSON)</h3>
+              <p class="muted text-sm">استعد بيانات الصالة من ملف JSON تم تصديره مسبقاً (سيُطلب تأكيد قبل الاستبدال).</p>
+              <input type="file" id="input-import-json" accept="application/json,.json" hidden />
+              <button type="button" class="btn btn--secondary" id="btn-trigger-import">اختيار ملف JSON</button>
+            </div>
+          </div>
+
+          <div class="storage-info" id="storage-info-text"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL 3: Switch Screen ================= -->
+  <div class="modal-backdrop" id="modal-switch" role="dialog" aria-modal="true" aria-labelledby="switch-title" hidden>
+    <div class="modal modal--sm">
+      <div class="modal-header">
+        <h2 id="switch-title">نقل الجلسة إلى شاشة أخرى</h2>
+        <button type="button" class="icon-btn modal-close" data-close-modal="modal-switch" aria-label="إغلاق">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p class="muted text-sm" id="switch-desc">اختر الشاشة المتاحة لنقل المؤقت وجميع الطلبات والخصم إليها:</p>
+        <div class="switch-targets-grid" id="switch-targets-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL 4: Standalone Order (Ledger View) ================= -->
+  <div class="modal-backdrop" id="modal-standalone-order" role="dialog" aria-modal="true" aria-labelledby="standalone-order-title" hidden>
+    <div class="modal modal--sm">
+      <div class="modal-header">
+        <h2 id="standalone-order-title">إضافة طلب جديد</h2>
+        <button type="button" class="icon-btn modal-close" data-close-modal="modal-standalone-order" aria-label="إغلاق">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label for="so-target-screen">ربط الطلب بشاشة</label>
+          <select id="so-target-screen" class="input"></select>
+        </div>
+        <div class="field">
+          <label for="so-client-name">اسم العميل</label>
+          <input type="text" id="so-client-name" class="input" placeholder="اختياري..." />
+        </div>
+        <div class="field">
+          <label for="so-menu-select">اختر من القائمة</label>
+          <select id="so-menu-select" class="input"></select>
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="so-item-name">اسم الصنف</label>
+            <input type="text" id="so-item-name" class="input" placeholder="اسم الصنف" />
+          </div>
+          <div class="field">
+            <label for="so-price">سعر الوحدة</label>
+            <input type="number" id="so-price" class="input tabular-nums" min="0" step="0.5" value="0" />
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="so-qty">الكمية</label>
+            <input type="number" id="so-qty" class="input tabular-nums" min="1" value="1" />
+          </div>
+          <div class="field">
+            <label for="so-pay-status">حالة الدفع</label>
+            <select id="so-pay-status" class="input">
+              <option value="paid">مدفوع فوراً</option>
+              <option value="unpaid">مضاف للفاتورة (لشاشة نشطة)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn--ghost" data-close-modal="modal-standalone-order">إلغاء</button>
+        <button type="button" class="btn btn--primary" id="btn-save-standalone-order">حفظ الطلب</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL 6: Custom Confirmation Dialog ================= -->
+  <div class="modal-backdrop" id="modal-confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" hidden>
+    <div class="modal modal--xs">
+      <div class="modal-header">
+        <h2 id="confirm-title">تأكيد العملية</h2>
+      </div>
+      <div class="modal-body">
+        <p id="confirm-message" class="muted"></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn--ghost" id="btn-confirm-cancel">إلغاء</button>
+        <button type="button" class="btn btn--danger" id="btn-confirm-ok">تأكيد</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Stack -->
+  <div class="toast-stack" id="toast-stack" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Offline-safe classic scripts (works both over file:// and http://) -->
+  <script defer src="js/utils.js"></script>
+  <script defer src="js/audio.js"></script>
+  <script defer src="js/storage.js"></script>
+  <script defer src="js/app.js"></script>
+</body>
+</html>

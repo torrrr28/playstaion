@@ -1,4 +1,28 @@
 /* PS Lounge Manager: all application logic in one offline file */
+if (typeof window === 'undefined') {
+  /* ---------- Service worker side: network first, cached copy when offline ---------- */
+  const CACHE = 'psl-shell-v2';
+  const SHELL = ['./', './index.html', './styles.css', './app.js'];
+  self.addEventListener('install', (event) => {
+    event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  });
+  self.addEventListener('activate', (event) => {
+    event.waitUntil(caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('psl-') && k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim()));
+  });
+  self.addEventListener('fetch', (event) => {
+    const req = event.request;
+    if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+    event.respondWith(fetch(req).then((res) => {
+      if (res.ok) {
+        const copy = res.clone();
+        event.waitUntil(caches.open(CACHE).then((c) => c.put(req, copy)));
+      }
+      return res;
+    }).catch(() => caches.match(req, { ignoreSearch: true }).then((hit) => hit || Response.error())));
+  });
+} else {
 /**
  * PS Lounge Manager — Shared Utilities
  * Pure offline helpers: formatting, sanitization, IDs, and smooth number animation.
@@ -802,9 +826,7 @@
 
     $('ws-fb-column').hidden = !fbOn;
     $('ws-grid-layout').classList.toggle('is-single-col', !fbOn);
-    $('hist-fb-kpi-card').hidden = !fbOn;
-    $('rev-legend-fb').hidden = !fbOn;
-    $$('.col-fb').forEach((el) => { el.hidden = !fbOn; });
+    $('hist-orders-card').hidden = !fbOn;
 
     // Unified fixed rates strip on dashboard
     const cur = U.escapeHtml(currency());
@@ -1790,113 +1812,23 @@
 
   /* ================= Daily Shift Summary & History View ================= */
   function renderHistoryView() {
-    const shiftIds = new Set([state.currentShift.id]);
-    state.history.forEach((r) => shiftIds.add(Number(r.shiftId) || 1));
-    state.standaloneOrders.forEach((o) => shiftIds.add(Number(o.shiftId) || 1));
+    const sessions = state.history.filter((r) => r.shiftId === state.currentShift.id && r.recordType !== 'standalone_order');
+    const { list, archivedOrdersCount } = gatherActiveShiftOrders();
 
-    const shiftSelect = $('history-shift-filter');
-    const prevShiftVal = shiftSelect.value || 'all';
-    const sortedShifts = Array.from(shiftIds).sort((a, b) => b - a);
-    shiftSelect.innerHTML = [
-      `<option value="all">جميع الورديات</option>`,
-      ...sortedShifts.map((id) => `<option value="${id}">الوردية #${id}${id === state.currentShift.id ? ' (الحالية)' : ''}</option>`)
-    ].join('');
-    shiftSelect.value = sortedShifts.map(String).includes(prevShiftVal) || prevShiftVal === 'all' ? prevShiftVal : 'all';
+    U.animateCounter($('hist-total-revenue'), computeCurrentShiftRevenue().total, currency());
+    $('hist-sessions-count').textContent = String(sessions.length);
+    $('hist-orders-count').textContent = String(list.length + archivedOrdersCount);
 
-    const dateFilter = $('history-date-filter').value;
-    const shiftFilter = shiftSelect.value;
-    const query = $('history-search-filter').value.trim().toLowerCase();
-
-    const standaloneAsRows = state.standaloneOrders.map((o) => {
-      const lineTotal = U.roundMoney((Number(o.unitPrice) || 0) * (Number(o.qty) || 1));
-      return {
-        id: o.id,
-        recordType: 'standalone_order',
-        shiftId: Number(o.shiftId) || state.currentShift.id,
-        dateKey: o.dateKey || U.formatDateKey(o.createdAt),
-        screenName: 'طلب مباشر',
-        clientName: o.clientName || 'عميل مباشر',
-        durationSummary: `${o.itemName} × ${o.qty}`,
-        endedAt: o.createdAt,
-        billableMs: 0,
-        playCost: 0,
-        fbTotal: lineTotal,
-        discount: 0,
-        totalRevenue: lineTotal
-      };
-    });
-
-    const combined = [...state.history, ...standaloneAsRows].sort((a, b) => (b.endedAt || 0) - (a.endedAt || 0));
-
-    const filtered = combined.filter((rec) => {
-      if (dateFilter && rec.dateKey !== dateFilter) return false;
-      if (shiftFilter !== 'all' && String(rec.shiftId) !== shiftFilter) return false;
-      if (query) {
-        const hay = `${rec.clientName || ''} ${rec.screenName || ''} ${rec.durationSummary || rec.playerModeSummary || ''}`.toLowerCase();
-        if (!hay.includes(query)) return false;
-      }
-      return true;
-    });
-
-    let totalRevenue = 0;
-    let gamingRevenue = 0;
-    let fbRevenue = 0;
-    let discountTotal = 0;
-    let totalPlayMs = 0;
-    let sessionsCount = 0;
-
-    filtered.forEach((rec) => {
-      totalRevenue += Number(rec.totalRevenue) || 0;
-      gamingRevenue += Number(rec.playCost) || 0;
-      fbRevenue += Number(rec.fbTotal) || 0;
-      discountTotal += Number(rec.discount) || 0;
-      totalPlayMs += Number(rec.billableMs) || 0;
-      if (rec.recordType !== 'standalone_order') sessionsCount += 1;
-    });
-
-    const cur = currency();
-    U.animateCounter($('hist-total-revenue'), totalRevenue, cur);
-    $('hist-discount-sub').textContent = `الخصومات: ${U.formatMoney(discountTotal, cur)}`;
-    U.animateCounter($('hist-gaming-revenue'), gamingRevenue, cur);
-    $('hist-playtime-sub').textContent = `إجمالي الوقت: ${U.formatHoursMinutes(totalPlayMs)}`;
-    U.animateCounter($('hist-fb-revenue'), fbRevenue, cur);
-    $('hist-sessions-count').textContent = String(sessionsCount);
-    $('hist-avg-sub').textContent = `متوسط الجلسة: ${U.formatMoney(sessionsCount ? totalRevenue / sessionsCount : 0, cur)}`;
-
-    const grossSum = gamingRevenue + fbRevenue;
-    const gPct = grossSum > 0 ? Math.round((gamingRevenue / grossSum) * 100) : 0;
-    const fPct = grossSum > 0 ? 100 - gPct : 0;
-    $('rev-pct-gaming').textContent = `${gPct}%`;
-    $('rev-pct-fb').textContent = `${fPct}%`;
-    $('rev-bar-gaming').style.width = `${gPct}%`;
-    $('rev-bar-fb').style.width = `${fPct}%`;
-
-    const tbody = $('history-table-body');
-    const colCount = state.settings.foodModuleEnabled ? 9 : 8;
-    if (!filtered.length) {
-      tbody.innerHTML = `<tr><td colspan="${colCount}" class="empty-state">لا توجد جلسات مؤرشفة مطابقة للفلاتر المحددة.</td></tr>`;
-      return;
-    }
-
-    tbody.innerHTML = filtered
-      .map((rec) => {
-        const isStandalone = rec.recordType === 'standalone_order';
-        const durLabel = rec.durationSummary || U.SESSION_TYPE_LABELS[rec.sessionType] || 'جلسة';
-        return `
+    $('history-table-body').innerHTML = sessions.length
+      ? sessions.map((r) => `
           <tr>
-            <td class="tabular-nums">${U.formatDateTime(rec.endedAt)}</td>
-            <td class="tabular-nums">#${rec.shiftId}</td>
-            <td><strong>${U.escapeHtml(rec.screenName)}</strong></td>
-            <td>${U.escapeHtml(rec.clientName)}</td>
-            <td class="tabular-nums">${isStandalone ? U.escapeHtml(durLabel) : `${U.escapeHtml(durLabel)} • ${U.formatDuration(rec.billableMs)}`}</td>
-            <td class="tabular-nums">${U.formatMoney(rec.playCost)}</td>
-            ${state.settings.foodModuleEnabled ? `<td class="tabular-nums">${U.formatMoney(rec.fbTotal)}</td>` : ''}
-            <td class="tabular-nums">${rec.discount > 0 ? `-${U.formatMoney(rec.discount)}` : '0.00'}</td>
-            <td class="tabular-nums"><strong>${U.formatMoney(rec.totalRevenue, cur)}</strong></td>
-          </tr>
-        `;
-      })
-      .join('');
+            <td class="tabular-nums">${U.pad2(r.screenId)}</td>
+            <td>${U.escapeHtml(r.clientName)}</td>
+            <td class="tabular-nums">${U.formatDuration(r.elapsedMs ?? r.billableMs)}</td>
+            <td class="tabular-nums"><strong>${U.formatMoney(r.totalRevenue, currency())}</strong></td>
+            <td class="tabular-nums">${U.formatTime(r.endedAt)}</td>
+          </tr>`).join('')
+      : '<tr><td colspan="5" class="empty-state">لا توجد جلسات منتهية في هذه الوردية بعد.</td></tr>';
   }
 
   function handleResetShift() {
@@ -1906,9 +1838,9 @@
       : '';
 
     openConfirm({
-      title: `إنهاء الوردية #${state.currentShift.id} وبدء وردية جديدة`,
+      title: `إنهاء وتصفير الوردية #${state.currentShift.id}`,
       message: `سيتم تصفير عداد الإيرادات للوردية الحالية والبدء بالوردية #${state.currentShift.id + 1} مع الاحتفاظ الكامل بجميع السجلات السابقة في الأرشيف.${warningNote}`,
-      okLabel: 'بدء وردية جديدة',
+      okLabel: 'إنهاء وتصفير',
       okVariant: 'danger',
       onConfirm: () => {
         state.standaloneOrders.forEach((o) => {
@@ -2454,35 +2386,7 @@
     });
 
     // === History View ===
-    $('history-date-filter').addEventListener('change', renderHistoryView);
-    $('history-shift-filter').addEventListener('change', renderHistoryView);
-    $('history-search-filter').addEventListener('input', renderHistoryView);
-    $('btn-clear-history-filters').addEventListener('click', () => {
-      $('history-date-filter').value = '';
-      $('history-shift-filter').value = 'all';
-      $('history-search-filter').value = '';
-      renderHistoryView();
-    });
-
-    $('btn-export-backup-history').addEventListener('click', handleExportJson);
     $('btn-reset-shift').addEventListener('click', handleResetShift);
-
-    $('btn-clear-all-history').addEventListener('click', () => {
-      openConfirm({
-        title: 'مسح السجل بالكامل',
-        message: 'سيتم حذف جميع الجلسات والطلبات المؤرشفة نهائياً من هذا الجهاز. يُنصح بتصدير نسخة احتياطية أولاً.',
-        okLabel: 'مسح نهائي',
-        okVariant: 'danger',
-        onConfirm: () => {
-          state.history = [];
-          state.standaloneOrders = [];
-          persist();
-          renderHistoryView();
-          renderDashboard(true);
-          showToast('تم مسح السجل بالكامل', 'info');
-        }
-      });
-    });
 
     // === Settings Modal ===
     $$('.modal-tab[data-settings-tab]').forEach((tab) => {
@@ -2576,36 +2480,35 @@
 })(window);
 
 /* ==========================================================================
-   Appearance, splash, jelly gamepads, licensing gate, PWA
+   Appearance, licensing gate, PWA
    ========================================================================== */
 (function (global) {
   'use strict';
 
   const $ = (id) => document.getElementById(id);
-  const reduced = () => global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const read = (key) => { try { return global.localStorage.getItem(key); } catch { return null; } };
   const write = (key, value) => { try { global.localStorage.setItem(key, value); } catch { /* storage blocked */ } };
 
   /* ---------- Background colour switcher ---------- */
   const THEME_KEY = 'psl_bg_theme';
   const THEMES = [
-    { name: 'سماوي', vars: ['#FFFFFF', '#F0F9FF', '#D9EAFD'] },
-    { name: 'أزرق جليدي', vars: ['#F0F9FF', '#E0F2FE', '#BAE6FD'] },
-    { name: 'أبيض لؤلؤي', vars: ['#FFFFFF', '#FBFDFF', '#EEF2F7'] },
-    { name: 'بنفسجي هادئ', vars: ['#FBFAFF', '#EEF0FF', '#DCE1FF'] },
-    { name: 'خوخي', vars: ['#FFFCF8', '#FFF3E8', '#FDE6D3'] }
+    { name: 'منتصف الليل', vars: ['#070B14', '#0D1424'] },
+    { name: 'أزرق ملكي', vars: ['#060F24', '#0A1A3D'] },
+    { name: 'فحمي', vars: ['#0B0C10', '#15171E'] },
+    { name: 'نيلي', vars: ['#0B0A1C', '#171433'] },
+    { name: 'أسود خالص', vars: ['#000000', '#080B12'] }
   ];
+
   let themeIndex = Number.parseInt(read(THEME_KEY), 10);
   if (!(themeIndex >= 0 && themeIndex < THEMES.length)) themeIndex = 0;
 
   function applyTheme() {
-    const [a, b, c] = THEMES[themeIndex].vars;
+    const [base, depth] = THEMES[themeIndex].vars;
     const root = document.documentElement.style;
-    root.setProperty('--bg-1', a);
-    root.setProperty('--bg', b);
-    root.setProperty('--bg-2', c);
+    root.setProperty('--bg', base);
+    root.setProperty('--bg-2', depth);
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.content = b;
+    if (meta) meta.content = base;
   }
 
   function initTheme() {
@@ -2616,302 +2519,6 @@
       applyTheme();
       $('btn-bg-theme').title = `لون الخلفية: ${THEMES[themeIndex].name}`;
     });
-  }
-
-  /* ---------- Splash ---------- */
-  function initSplash(onDone) {
-    const splash = $('splash');
-    let done = false;
-    let timer = null;
-    function finish() {
-      if (done) return;
-      done = true;
-      global.clearTimeout(timer);
-      splash.classList.add('is-leaving');
-      global.setTimeout(() => { splash.remove(); onDone(); }, reduced() ? 0 : 420);
-    }
-    splash.addEventListener('pointerdown', finish);
-    timer = global.setTimeout(finish, 1500);
-  }
-
-  /* ---------- 30 jelly gamepads (original design) on one bounded canvas ---------- */
-  const PAD_COUNT = 30;
-  const VARIANTS = ['white', 'camo', 'black', 'red'];
-  const GRAVITY = 1500;
-
-  function initJelly() {
-    const box = $('jelly-box');
-    const canvas = $('jelly-canvas');
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    // Low-end devices keep all 30 pads but render fewer pixels at half the frame rate
-    const lowEnd = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4 ||
-      global.matchMedia('(max-width: 600px)').matches;
-    let W = 0, H = 0, R = 40, dpr = 1;
-    let sprites = [];
-    let frame = 0, last = 0, calm = 0;
-    const pads = [];
-
-    function bodyPath(g, s) {
-      g.beginPath();
-      g.moveTo(-0.62 * s, -0.55 * s);
-      g.bezierCurveTo(-0.25 * s, -0.66 * s, 0.25 * s, -0.66 * s, 0.62 * s, -0.55 * s);
-      g.bezierCurveTo(0.98 * s, -0.46 * s, 1.04 * s, 0.05 * s, 0.97 * s, 0.42 * s);
-      g.bezierCurveTo(0.9 * s, 0.76 * s, 0.58 * s, 0.74 * s, 0.43 * s, 0.4 * s);
-      g.bezierCurveTo(0.3 * s, 0.18 * s, -0.3 * s, 0.18 * s, -0.43 * s, 0.4 * s);
-      g.bezierCurveTo(-0.58 * s, 0.74 * s, -0.9 * s, 0.76 * s, -0.97 * s, 0.42 * s);
-      g.bezierCurveTo(-1.04 * s, 0.05 * s, -0.98 * s, -0.46 * s, -0.62 * s, -0.55 * s);
-      g.closePath();
-    }
-
-    function circle(g, x, y, r, fill) {
-      g.beginPath();
-      g.arc(x, y, r, 0, Math.PI * 2);
-      g.fillStyle = fill;
-      g.fill();
-    }
-
-    function makeSprite(variant) {
-      const size = Math.ceil(R * 2.5 * dpr);
-      const c = document.createElement('canvas');
-      c.width = c.height = size;
-      const g = c.getContext('2d');
-      g.translate(size / 2, size / 2);
-      g.scale(dpr, dpr);
-      const s = R * 1.08;
-      const palette = {
-        white: ['#FFFFFF', '#C9DAF0', '#33415C'],
-        camo: ['#5AA9FF', '#00439C', '#EAF6FF'],
-        black: ['#566074', '#10141D', '#E5E9F2'],
-        red: ['#FF7B7B', '#B4101E', '#FFF1F1']
-      }[variant];
-
-      const grad = g.createLinearGradient(0, -0.65 * s, 0, 0.75 * s);
-      grad.addColorStop(0, palette[0]);
-      grad.addColorStop(1, palette[1]);
-      g.shadowColor = 'rgba(0, 67, 156, 0.28)';
-      g.shadowBlur = lowEnd ? 0 : 12 * dpr;
-      g.shadowOffsetY = lowEnd ? 0 : 5 * dpr;
-      bodyPath(g, s);
-      g.fillStyle = grad;
-      g.fill();
-      g.shadowColor = 'transparent';
-
-      g.save();
-      bodyPath(g, s);
-      g.clip();
-      if (variant === 'camo') {
-        const tones = ['rgba(0,36,92,0.72)', 'rgba(125,211,252,0.6)', 'rgba(2,87,180,0.75)'];
-        let seed = 7;
-        const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-        for (let i = 0; i < 26; i += 1) {
-          g.beginPath();
-          g.ellipse((rand() * 2 - 1) * s, (rand() * 1.4 - 0.65) * s, (0.08 + rand() * 0.2) * s,
-            (0.05 + rand() * 0.1) * s, rand() * 3.14, 0, Math.PI * 2);
-          g.fillStyle = tones[i % 3];
-          g.fill();
-        }
-      }
-      // Rubbery sheen
-      const sheen = g.createRadialGradient(-0.35 * s, -0.45 * s, 0, -0.35 * s, -0.45 * s, 0.95 * s);
-      sheen.addColorStop(0, 'rgba(255,255,255,0.75)');
-      sheen.addColorStop(0.45, 'rgba(255,255,255,0.12)');
-      sheen.addColorStop(1, 'rgba(255,255,255,0)');
-      g.fillStyle = sheen;
-      g.fillRect(-s * 1.1, -s, s * 2.2, s * 2);
-      g.restore();
-
-      bodyPath(g, s);
-      g.lineWidth = 1.5;
-      g.strokeStyle = 'rgba(255,255,255,0.85)';
-      g.stroke();
-
-      // Controls: d-pad, one central stick, plain dots, light strip
-      g.fillStyle = palette[2];
-      g.fillRect(-0.68 * s, -0.19 * s, 0.34 * s, 0.11 * s);
-      g.fillRect(-0.565 * s, -0.305 * s, 0.11 * s, 0.34 * s);
-      [[0.51, -0.3], [0.64, -0.15], [0.51, 0], [0.38, -0.15]].forEach(([x, y]) => circle(g, x * s, y * s, 0.065 * s, palette[2]));
-      circle(g, 0, -0.08 * s, 0.19 * s, palette[2]);
-      circle(g, -0.02 * s, -0.1 * s, 0.12 * s, palette[1]);
-      g.fillStyle = '#22D3EE';
-      g.fillRect(-0.2 * s, -0.49 * s, 0.4 * s, 0.055 * s);
-
-      // Specular highlight
-      g.beginPath();
-      g.ellipse(-0.5 * s, -0.42 * s, 0.2 * s, 0.065 * s, -0.25, 0, Math.PI * 2);
-      g.fillStyle = 'rgba(255,255,255,0.8)';
-      g.fill();
-      return c;
-    }
-
-    function resize() {
-      const rect = box.getBoundingClientRect();
-      W = rect.width;
-      H = rect.height;
-      if (!W || !H) return;
-      dpr = lowEnd ? 1 : Math.min(2, global.devicePixelRatio || 1);
-      R = Math.max(20, Math.min(52, Math.sqrt((W * H * 0.22) / (PAD_COUNT * Math.PI))));
-      canvas.width = Math.round(W * dpr);
-      canvas.height = Math.round(H * dpr);
-      sprites = VARIANTS.map(makeSprite);
-      pads.forEach(contain);
-      wake();
-    }
-
-    function squash(p, speed) {
-      p.squashV += Math.min(5, speed / 180);
-    }
-
-    // Hard walls: a pad can never leave the box
-    function contain(p) {
-      if (p.x < R) { p.x = R; if (p.vx < -60) squash(p, -p.vx); p.vx = Math.abs(p.vx) * 0.6; }
-      if (p.x > W - R) { p.x = W - R; if (p.vx > 60) squash(p, p.vx); p.vx = -Math.abs(p.vx) * 0.6; }
-      if (p.y < R) { p.y = R; p.vy = Math.abs(p.vy) * 0.5; }
-      if (p.y > H - R) {
-        p.y = H - R;
-        if (p.vy > 90) squash(p, p.vy);
-        p.vy = p.vy > 90 ? -p.vy * 0.45 : 0;
-        p.vx *= 0.94;
-        p.spin *= 0.85;
-      }
-    }
-
-    function collide() {
-      for (let i = 0; i < pads.length; i += 1) {
-        const a = pads[i];
-        if (a.wait > 0) continue;
-        for (let j = i + 1; j < pads.length; j += 1) {
-          const b = pads[j];
-          if (b.wait > 0) continue;
-          let dx = b.x - a.x;
-          let dy = b.y - a.y;
-          const min = R * 1.7;
-          const d2 = dx * dx + dy * dy;
-          if (d2 >= min * min) continue;
-          const d = Math.sqrt(d2) || 0.01;
-          if (d2 === 0) dx = 0.01;
-          const nx = dx / d;
-          const ny = dy / d;
-          const push = (min - d) * 0.4;
-          a.x -= nx * push; a.y -= ny * push;
-          b.x += nx * push; b.y += ny * push;
-          const rel = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
-          if (rel < 0) {
-            const impulse = -rel * 0.65;
-            a.vx -= impulse * nx; a.vy -= impulse * ny;
-            b.vx += impulse * nx; b.vy += impulse * ny;
-            if (rel < -120) { squash(a, -rel); squash(b, -rel); }
-          }
-        }
-      }
-    }
-
-    function step(dt) {
-      pads.forEach((p) => {
-        if (p.wait > 0) { p.wait -= dt; return; }
-        p.vy += GRAVITY * dt;
-        p.vx *= 0.995;
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
-        p.angle += p.spin * dt;
-        p.spin *= 0.985;
-        // Damped spring drives the jelly wobble
-        p.squashV += (-260 * p.squash - 11 * p.squashV) * dt;
-        p.squash = Math.max(-0.28, Math.min(0.28, p.squash + p.squashV * dt));
-      });
-      collide();
-      pads.forEach((p) => { if (p.wait <= 0) contain(p); });
-    }
-
-    function draw() {
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, W, H);
-      const size = R * 2.5;
-      pads.forEach((p) => {
-        if (p.wait > 0) return;
-        // Clamp the drawn centre so rotated and stretched art stays within the walls
-        const mx = Math.min(W / 2, R * 1.45);
-        const my = Math.min(H / 2, R * 1.2);
-        ctx.save();
-        ctx.translate(Math.max(mx, Math.min(W - mx, p.x)), Math.max(my, Math.min(H - my, p.y)));
-        ctx.scale(1 + p.squash, 1 - p.squash);
-        ctx.rotate(p.angle);
-        ctx.globalAlpha = 0.93;
-        ctx.drawImage(sprites[p.variant], -size / 2, -size / 2, size, size);
-        ctx.restore();
-      });
-    }
-
-    function loop(now) {
-      frame = 0;
-      const elapsed = now - last;
-      if (lowEnd && elapsed < 30) { frame = global.requestAnimationFrame(loop); return; }
-      last = now;
-      const dt = Math.min(0.034, elapsed / 1000);
-      step(dt / 2);
-      step(dt / 2);
-      draw();
-      const moving = pads.some((p) => p.wait > 0 || Math.abs(p.vx) + Math.abs(p.vy) > 45 || Math.abs(p.squash) > 0.01);
-      calm = moving ? 0 : calm + dt;
-      if (calm < 1.5 && !document.hidden) frame = global.requestAnimationFrame(loop);
-    }
-
-    function wake() {
-      calm = 0;
-      if (!frame && !reduced() && !document.hidden) {
-        last = performance.now();
-        frame = global.requestAnimationFrame(loop);
-      } else if (reduced()) {
-        draw();
-      }
-    }
-
-    function poke(e) {
-      if (reduced()) return;
-      const rect = canvas.getBoundingClientRect();
-      const x = e.clientX - rect.left;
-      const y = e.clientY - rect.top;
-      const now = performance.now();
-      let hit = false;
-      pads.forEach((p) => {
-        if (p.wait > 0 || now - p.poked < 220 || Math.hypot(p.x - x, p.y - y) > R * 1.05) return;
-        const angle = Math.random() * Math.PI * 2;
-        const force = 420 + Math.random() * 520;
-        p.vx += Math.cos(angle) * force;
-        p.vy += Math.sin(angle) * force - 180;
-        p.spin += (Math.random() - 0.5) * 12;
-        p.squashV += (Math.random() < 0.5 ? -1 : 1) * 4;
-        p.poked = now;
-        hit = true;
-      });
-      if (hit) wake();
-    }
-
-    resize();
-    for (let i = 0; i < PAD_COUNT; i += 1) {
-      pads.push({
-        x: R + Math.random() * Math.max(1, W - R * 2),
-        y: R,
-        vx: (Math.random() - 0.5) * 160,
-        vy: 0,
-        angle: (Math.random() - 0.5) * 1.2,
-        spin: (Math.random() - 0.5) * 3,
-        squash: 0,
-        squashV: 0,
-        variant: i % VARIANTS.length,
-        wait: reduced() ? 0 : i * 0.08,
-        poked: 0
-      });
-    }
-    // Without motion, show the pads already resting on the floor
-    if (reduced()) for (let i = 0; i < 600; i += 1) step(1 / 120);
-
-    global.addEventListener('pointermove', poke, { passive: true });
-    global.addEventListener('pointerdown', poke, { passive: true });
-    global.addEventListener('resize', resize);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
-    wake();
   }
 
   /* ---------- Trial and subscription gate ----------
@@ -2966,7 +2573,7 @@
 
     function setLocked(locked) {
       Array.from(document.body.children).forEach((el) => {
-        if (el !== gate && el.id !== 'splash' && el.id !== 'toast-stack' && el.tagName !== 'SCRIPT') el.inert = locked;
+        if (el !== gate && el.id !== 'toast-stack' && el.tagName !== 'SCRIPT') el.inert = locked;
       });
     }
 
@@ -3016,16 +2623,15 @@
   }
 
   /* ---------- PWA ----------
-     For GitHub Pages / Vercel, add real sw.js and manifest.webmanifest files next to index.html.
-     Browsers refuse to register a service worker from a blob: URL, so without sw.js a hosted
-     copy is not cached for offline use. Opened from disk, the app is offline already. */
+     This same file is registered as the service worker (see the top of app.js).
+     Needs http(s); opened from disk the app is offline already. */
   function makeIcon(size) {
     const c = document.createElement('canvas');
     c.width = c.height = size;
     const g = c.getContext('2d');
     const grad = g.createLinearGradient(0, 0, size, size);
-    grad.addColorStop(0, '#006FCD');
-    grad.addColorStop(1, '#00439C');
+    grad.addColorStop(0, '#0070D1');
+    grad.addColorStop(1, '#0D1424');
     g.fillStyle = grad;
     g.fillRect(0, 0, size, size);
     g.fillStyle = '#fff';
@@ -3041,7 +2647,7 @@
     const manifest = {
       name: 'PS Lounge Manager', short_name: 'PS Lounge', lang: 'ar', dir: 'rtl',
       start_url: start, scope: new URL('./', global.location.href).href,
-      display: 'standalone', background_color: '#F0F9FF', theme_color: '#006FCD',
+      display: 'standalone', background_color: '#070B14', theme_color: '#070B14',
       icons: [192, 512].map((s) => ({ src: makeIcon(s), sizes: `${s}x${s}`, type: 'image/png' }))
     };
     const link = document.createElement('link');
@@ -3050,30 +2656,14 @@
     document.head.appendChild(link);
   }
 
-  async function registerWorker() {
+  function registerWorker() {
     if (!('serviceWorker' in navigator) || !/^https?:$/.test(global.location.protocol)) return;
-    try {
-      const res = await fetch('./sw.js', { method: 'HEAD' });
-      if (res.ok) { await navigator.serviceWorker.register('./sw.js'); return; }
-    } catch { /* no standalone worker */ }
-    try {
-      const code = 'self.addEventListener("fetch", () => {});';
-      await navigator.serviceWorker.register(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
-    } catch { /* expected: blob workers are rejected; the app keeps working */ }
+    navigator.serviceWorker.register('./app.js').catch((err) => console.warn('Service worker unavailable:', err));
   }
 
   function initPwa() {
     let promptEvent = null;
-    if (/^https?:$/.test(global.location.protocol)) {
-      // Prefer a standalone manifest when one is deployed
-      fetch('./manifest.webmanifest', { method: 'HEAD' }).then((res) => {
-        if (!res.ok) { injectManifest(); return; }
-        const link = document.createElement('link');
-        link.rel = 'manifest';
-        link.href = './manifest.webmanifest';
-        document.head.appendChild(link);
-      }).catch(injectManifest);
-    }
+    if (/^https?:$/.test(global.location.protocol)) injectManifest();
     registerWorker();
     global.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); promptEvent = e; });
     global.addEventListener('appinstalled', () => { promptEvent = null; global.PSL.toast('تم تثبيت البرنامج', 'success'); });
@@ -3092,9 +2682,10 @@
     initTheme();
     initLicense();
     initPwa();
-    initSplash(initJelly);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
 })(window);
+
+}

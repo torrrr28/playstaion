@@ -1,7 +1,7 @@
 /* PS Lounge Manager: all application logic in one offline file */
 if (typeof window === 'undefined') {
   /* ---------- Service worker side: network first, cached copy when offline ---------- */
-  const CACHE = 'psl-shell-v2';
+  const CACHE = 'psl-shell-v4';
   const SHELL = ['./', './index.html', './styles.css', './app.js'];
   self.addEventListener('install', (event) => {
     event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -54,16 +54,12 @@ if (typeof window === 'undefined') {
 
   function roundMoney(amount) {
     const num = Number(amount);
-    if (!Number.isFinite(num)) return 0;
-    return Math.round((num + Number.EPSILON) * 100) / 100;
+    return Number.isFinite(num) ? Math.round(num) : 0;
   }
 
   function formatMoney(amount, currency = '') {
     const value = roundMoney(amount);
-    const formatted = value.toLocaleString('en-US', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2
-    });
+    const formatted = value.toLocaleString('en-US', { maximumFractionDigits: 0 });
     return currency ? `${formatted} ${currency}` : formatted;
   }
 
@@ -309,15 +305,15 @@ if (typeof window === 'undefined') {
 
   function createDefaultMenu() {
     return [
-      { id: uid('menu'), name: 'قهوة تركي', price: 25, category: 'مشروبات ساخنة' },
-      { id: uid('menu'), name: 'شاي', price: 15, category: 'مشروبات ساخنة' },
-      { id: uid('menu'), name: 'نسكافيه', price: 30, category: 'مشروبات ساخنة' },
-      { id: uid('menu'), name: 'بيبسي / كولا', price: 20, category: 'مشروبات باردة' },
-      { id: uid('menu'), name: 'مياه معدنية', price: 10, category: 'مشروبات باردة' },
-      { id: uid('menu'), name: 'عصير طبيعي', price: 35, category: 'مشروبات باردة' },
-      { id: uid('menu'), name: 'مشروب طاقة', price: 45, category: 'مشروبات باردة' },
-      { id: uid('menu'), name: 'شيبسي', price: 15, category: 'سناكس' },
-      { id: uid('menu'), name: 'إندومي', price: 30, category: 'سناكس' }
+      { id: uid('menu'), name: 'قهوة تركي', price: 25, category: 'المشروبات' },
+      { id: uid('menu'), name: 'شاي', price: 15, category: 'المشروبات' },
+      { id: uid('menu'), name: 'نسكافيه', price: 30, category: 'المشروبات' },
+      { id: uid('menu'), name: 'بيبسي / كولا', price: 20, category: 'المشروبات' },
+      { id: uid('menu'), name: 'مياه معدنية', price: 10, category: 'المشروبات' },
+      { id: uid('menu'), name: 'عصير طبيعي', price: 35, category: 'المشروبات' },
+      { id: uid('menu'), name: 'مشروب طاقة', price: 45, category: 'المشروبات' },
+      { id: uid('menu'), name: 'شيبسي', price: 15, category: 'المأكولات' },
+      { id: uid('menu'), name: 'إندومي', price: 30, category: 'المأكولات' }
     ];
   }
 
@@ -343,6 +339,8 @@ if (typeof window === 'undefined') {
         currency: 'ج.م',
         hourlyRate: 30,
         halfHourRate: 15,
+        multiHourlyRate: 40,
+        multiHalfHourRate: 20,
         foodModuleEnabled: true,
         muted: false
       },
@@ -378,6 +376,8 @@ if (typeof window === 'undefined') {
       currency: String(rawSettings.currency ?? fallback.settings.currency).trim(),
       hourlyRate,
       halfHourRate,
+      multiHourlyRate: Math.max(0, roundMoney(rawSettings.multiHourlyRate ?? 40)),
+      multiHalfHourRate: Math.max(0, roundMoney(rawSettings.multiHalfHourRate ?? 20)),
       foodModuleEnabled: typeof rawSettings.foodModuleEnabled === 'boolean' ? rawSettings.foodModuleEnabled : true,
       muted: Boolean(rawSettings.muted)
     };
@@ -417,7 +417,7 @@ if (typeof window === 'undefined') {
             id: item.id || uid('menu'),
             name: item.name.trim(),
             price: Math.max(0, roundMoney(item.price)),
-            category: String(item.category || 'أخرى').trim()
+            category: /مشروب/.test(item.category) ? 'المشروبات' : 'المأكولات'
           }))
       : createDefaultMenu();
 
@@ -563,8 +563,9 @@ if (typeof window === 'undefined') {
     ledgerFilter: 'all',
     activeScreenId: null,       // Open workspace screen ID
     wsDraftType: '30m',         // Draft session type before starting
+    wsPlayers: 'single',
     wsOrderPayStatus: 'unpaid', // Default pay status in workspace F&B form
-    wsMenuCategory: 'all',      // Active category filter in workspace quick menu
+    wsMenuCategory: 'المأكولات',      // Active category filter in workspace quick menu
     wsSelectedMenuId: null,
     editingMenuId: null,        // Currently edited item ID in Settings -> Menu
     confirmCallback: null,
@@ -586,6 +587,18 @@ if (typeof window === 'undefined') {
 
   function currentHalfHourRate() {
     return Math.max(0, U.roundMoney(state.settings.halfHourRate ?? currentHourlyRate() / 2));
+  }
+
+  function rates(players) {
+    const s = state.settings;
+    return players === 'multi' ? [s.multiHourlyRate, s.multiHalfHourRate] : [currentHourlyRate(), currentHalfHourRate()];
+  }
+
+  function syncPlayers() {
+    const s = getScreenById(ui.activeScreenId);
+    const players = (s && s.session ? s.session.players : ui.wsPlayers) || 'single';
+    $('ws-players-group').hidden = Boolean(s && s.session);
+    $$('#ws-players-group .segment-btn').forEach((b) => b.classList.toggle('is-active', b.dataset.players === players));
   }
 
   function persist() {
@@ -702,14 +715,10 @@ if (typeof window === 'undefined') {
       ? Math.max(0, Number(session.halfHourRate) || 0)
       : U.roundMoney(hourlyRate / 2);
 
-    // Compute play cost accurately with custom half-hour override honored for 30m sessions
-    let rawPlayCost = 0;
-    if (session.type === '30m') {
-      rawPlayCost = (billableMs / HALF_HOUR_MS) * halfHourRate;
-    } else {
-      rawPlayCost = (billableMs / HOUR_MS) * hourlyRate;
-    }
-    const playCost = U.roundMoney(rawPlayCost);
+    // Whole-EGP step billing: every started half hour is charged at once; two halves make one hour.
+    // Fixed sessions charge the booked time, open sessions the started time.
+    const blocks = Math.max(1, Math.ceil((isCountdown ? durationMs : elapsedMs) / HALF_HOUR_MS));
+    const playCost = Math.floor(blocks / 2) * U.roundMoney(hourlyRate) + (blocks % 2) * U.roundMoney(halfHourRate);
 
     const orders = Array.isArray(session.orders) ? session.orders : [];
     let unpaidFbTotal = 0;
@@ -834,6 +843,8 @@ if (typeof window === 'undefined') {
       <span>نص ساعة: <strong class="tabular-nums">${currentHalfHourRate()}</strong> ${cur}</span>
       <span>•</span>
       <span>ساعة: <strong class="tabular-nums">${currentHourlyRate()}</strong> ${cur}</span>
+      <span>•</span>
+      <span>زوجي: <strong class="tabular-nums">${state.settings.multiHalfHourRate} / ${state.settings.multiHourlyRate}</strong> ${cur}</span>
     `;
   }
 
@@ -878,10 +889,8 @@ if (typeof window === 'undefined') {
     if (!scr) return;
 
     openConfirm({
-      title: `حذف ${scr.name}`,
-      message: scr.session
-        ? 'هل أنت متأكد أنك تريد حذف هذه الشاشة؟ (تنبيه: عليها جلسة جارية وسيُحذف حسابها)'
-        : 'هل أنت متأكد أنك تريد حذف هذه الشاشة؟',
+      title: scr.session ? `حذف ${scr.name} (عليها جلسة جارية)` : `حذف ${scr.name}`,
+      message: 'هل أنت متأكد أنك تريد حذف هذه الشاشة؟',
       okLabel: 'نعم، احذف',
       cancelLabel: 'إلغاء',
       okVariant: 'danger',
@@ -965,7 +974,7 @@ if (typeof window === 'undefined') {
             <span class="sc-number tabular-nums">${numStr}</span>
             <div>
               <div class="sc-name">${escName}</div>
-              <div class="sc-mode-label">${sessionTypeLabel} • <span class="tabular-nums">${metrics.hourlyRate}</span>/س</div>
+              <div class="sc-mode-label">${sessionTypeLabel} • ${scr.session.players === 'multi' ? 'زوجي • ' : ''}<span class="tabular-nums">${metrics.hourlyRate}</span>/س</div>
             </div>
           </div>
           <span class="status-badge status-badge--${metrics.statusKey}">${metrics.statusLabel}</span>
@@ -1087,11 +1096,12 @@ if (typeof window === 'undefined') {
     if (!scr) return;
 
     ui.activeScreenId = scr.id;
-    ui.wsMenuCategory = 'all';
+    ui.wsMenuCategory = 'المأكولات';
     ui.wsSelectedMenuId = null;
 
     if (!scr.session) {
       ui.wsDraftType = '30m';
+      ui.wsPlayers = 'single';
       $('ws-client-name').value = '';
       $('ws-discount-input').value = '0';
       $('ws-hourly-rate-input').value = String(currentHourlyRate());
@@ -1102,7 +1112,6 @@ if (typeof window === 'undefined') {
     }
 
     $('ws-order-item-name').value = '';
-    $('ws-order-requester').value = '';
     $('ws-order-price').value = '';
     $('ws-order-qty').value = '1';
 
@@ -1115,11 +1124,13 @@ if (typeof window === 'undefined') {
     const scr = getScreenById(ui.activeScreenId);
     const hourly = scr && scr.session
       ? (Number(scr.session.hourlyRate ?? currentHourlyRate()) || 0)
-      : currentHourlyRate();
+      : rates(ui.wsPlayers)[0];
     const half = scr && scr.session && scr.session.halfHourRate !== undefined
       ? (Number(scr.session.halfHourRate) || 0)
-      : currentHalfHourRate();
+      : rates(ui.wsPlayers)[1];
 
+    $('ws-hourly-rate-input').value = String(hourly);
+    syncPlayers();
     $('ws-rate-currency').textContent = currency();
     $('ws-half-rate-display').textContent = U.formatMoney(half, currency());
     $('ws-type-rate-30').textContent = U.formatMoney(half, currency());
@@ -1149,7 +1160,6 @@ if (typeof window === 'undefined') {
 
     if (hasSession) {
       const isCountdown = scr.session.durationMs !== null;
-      $('ws-btn-add15').hidden = !isCountdown;
       $('ws-btn-add30').hidden = !isCountdown;
       $('ws-pause-label').textContent = scr.session.isPaused ? 'استئناف' : 'إيقاف مؤقت';
       $('ws-started-at-label').textContent = `بدأت الساعة ${U.formatTime(scr.session.startedAt)}`;
@@ -1168,13 +1178,13 @@ if (typeof window === 'undefined') {
   }
 
   function renderWorkspaceMenu() {
-    const categories = ['all', ...new Set(state.menu.map((item) => item.category))];
-    if (!categories.includes(ui.wsMenuCategory)) ui.wsMenuCategory = 'all';
+    const categories = ['المأكولات', 'المشروبات'];
+    if (!categories.includes(ui.wsMenuCategory)) ui.wsMenuCategory = 'المأكولات';
 
     $('ws-menu-cats').innerHTML = categories
       .map((cat) => `
         <button type="button" class="cat-pill ${cat === ui.wsMenuCategory ? 'is-active' : ''}" data-ws-cat="${U.escapeHtml(cat)}">
-          ${cat === 'all' ? 'الكل' : U.escapeHtml(cat)}
+          ${U.escapeHtml(cat)}
         </button>
       `)
       .join('');
@@ -1184,9 +1194,7 @@ if (typeof window === 'undefined') {
       .map((item) => `<option value="${U.escapeHtml(item.name)}">${U.formatMoney(item.price, currency())}</option>`)
       .join('');
 
-    const items = ui.wsMenuCategory === 'all'
-      ? state.menu
-      : state.menu.filter((i) => i.category === ui.wsMenuCategory);
+    const items = state.menu.filter((i) => i.category === ui.wsMenuCategory);
 
     if (!items.length) {
       $('ws-quick-menu').innerHTML = `<div class="muted text-sm" style="grid-column:1/-1; padding:0.4rem 0;">لا توجد أصناف في القائمة بعد. أضفها من الإعدادات.</div>`;
@@ -1198,7 +1206,7 @@ if (typeof window === 'undefined') {
         <div class="quick-item-btn ${item.id === ui.wsSelectedMenuId ? 'is-selected' : ''}">
           <div class="quick-item-head">
             <button type="button" class="quick-item-name" data-menu-id="${U.escapeHtml(item.id)}" title="اختيار الصنف">${U.escapeHtml(item.name)}</button>
-            <button type="button" class="quick-item-del" data-delete-menu="${U.escapeHtml(item.id)}" title="حذف الصنف" aria-label="حذف الصنف">✕</button>
+            <button type="button" class="trash-btn" data-delete-menu="${U.escapeHtml(item.id)}" title="حذف" aria-label="حذف الصنف">${TRASH_ICON}</button>
           </div>
           <div class="quick-item-price-row">${priceInputHtml(item)}</div>
         </div>
@@ -1206,13 +1214,16 @@ if (typeof window === 'undefined') {
       .join('');
   }
 
+  const GEAR_ICON = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>';
+  const TRASH_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>';
+
   /* ================= Inline menu editing (ledger, workspace, settings) ================= */
   function priceInputHtml(item) {
-    return `<input type="number" class="inline-price-input tabular-nums" min="0" step="0.5" value="${Number(item.price) || 0}" data-price-id="${U.escapeHtml(item.id)}" aria-label="سعر ${U.escapeHtml(item.name)}" /><span class="inline-price-unit">${U.escapeHtml(currency())}</span>`;
+    return `<input type="number" class="inline-price-input tabular-nums" min="0" step="1" value="${Number(item.price) || 0}" data-price-id="${U.escapeHtml(item.id)}" aria-label="سعر ${U.escapeHtml(item.name)}" /><span class="inline-price-unit">${U.escapeHtml(currency())}</span>`;
   }
 
   function isDrink(item) {
-    return String(item.category).startsWith('مشروبات');
+    return item.category === 'المشروبات';
   }
 
   function renderMenuSections() {
@@ -1223,11 +1234,10 @@ if (typeof window === 'undefined') {
           <div class="menu-item-row">
             <div class="menu-item-row__info">
               <span class="menu-item-row__name">${U.escapeHtml(item.name)}</span>
-              <span class="menu-item-row__cat">${U.escapeHtml(item.category)}</span>
             </div>
             <div class="menu-item-row__controls">
               <span class="price-edit-wrap">${priceInputHtml(item)}</span>
-              <button type="button" class="mini-btn mini-btn--danger" data-delete-menu="${U.escapeHtml(item.id)}">حذف</button>
+              <button type="button" class="trash-btn" data-delete-menu="${U.escapeHtml(item.id)}" title="حذف" aria-label="حذف الصنف">${TRASH_ICON}</button>
             </div>
           </div>`).join('')
         : '<div class="muted text-sm">لا توجد أصناف.</div>';
@@ -1303,13 +1313,11 @@ if (typeof window === 'undefined') {
       .map((o) => {
         const total = (Number(o.unitPrice) || 0) * (Number(o.qty) || 1);
         const isPaid = o.paymentStatus === 'paid';
-        const requester = (o.clientName || '').trim();
         return `
           <div class="order-row">
             <div class="order-row__info">
               <div class="order-row__title">
                 <span>${U.escapeHtml(o.itemName)} × <span class="tabular-nums">${o.qty}</span></span>
-                ${requester ? `<span class="requester-tag">طالب الطلب: ${U.escapeHtml(requester)}</span>` : ''}
                 <span class="badge ${isPaid ? 'badge--paid' : 'badge--unpaid'}">${isPaid ? 'مدفوع فوراً' : 'مضاف للفاتورة'}</span>
               </div>
               <div class="order-row__meta tabular-nums">
@@ -1321,7 +1329,7 @@ if (typeof window === 'undefined') {
               <button type="button" class="mini-btn" data-toggle-order-pay="${o.id}" title="تبديل حالة الدفع">
                 ${isPaid ? 'إلغاء الدفع' : 'دفع الآن'}
               </button>
-              <button type="button" class="mini-btn mini-btn--danger" data-delete-order="${o.id}" title="حذف الطلب">✕</button>
+              <button type="button" class="trash-btn" data-delete-order="${o.id}" title="حذف" aria-label="حذف الطلب">${TRASH_ICON}</button>
             </div>
           </div>
         `;
@@ -1352,8 +1360,8 @@ if (typeof window === 'undefined') {
       timerLabel.textContent = 'جاهز للبدء';
       timerDigits.textContent = ui.wsDraftType === '30m' ? '00:30:00' : (ui.wsDraftType === '60m' ? '01:00:00' : '00:00:00');
       const estText = ui.wsDraftType === '30m'
-        ? `التسعيرة: ${U.formatMoney(currentHalfHourRate(), currency())} لنصف ساعة`
-        : `التسعيرة: ${U.formatMoney(currentHourlyRate(), currency())} / ساعة`;
+        ? `التسعيرة: ${U.formatMoney(rates(ui.wsPlayers)[1], currency())} لنصف ساعة`
+        : `التسعيرة: ${U.formatMoney(rates(ui.wsPlayers)[0], currency())} / ساعة`;
       timerSub.textContent = estText;
       progressTrack.hidden = true;
 
@@ -1411,15 +1419,13 @@ if (typeof window === 'undefined') {
     const durationMs = DURATION_MAP[type];
     const clientName = $('ws-client-name').value.trim();
     const discount = Math.max(0, U.roundMoney($('ws-discount-input').value));
-    const hourlyRate = Math.max(0, U.roundMoney($('ws-hourly-rate-input').value));
-    const halfHourRate = hourlyRate === currentHourlyRate()
-      ? currentHalfHourRate()
-      : U.roundMoney(hourlyRate / 2);
+    const [hourlyRate, halfHourRate] = rates(ui.wsPlayers);
 
     scr.session = {
       id: U.uid('sess'),
       clientName,
       type,
+      players: ui.wsPlayers,
       durationMs,
       hourlyRate,
       halfHourRate,
@@ -1439,6 +1445,10 @@ if (typeof window === 'undefined') {
     renderWorkspaceStatic();
     updateWorkspaceLive();
     renderDashboard(true);
+    if (global.matchMedia('(max-width: 768px)').matches) {
+      closeModal('modal-screen');
+      $('screens-grid').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   }
 
   function togglePauseSession(screenId) {
@@ -1475,11 +1485,8 @@ if (typeof window === 'undefined') {
     const sess = scr.session;
     const currentElapsed = computeSessionMetrics(sess).elapsedMs;
 
-    if (currentElapsed > sess.durationMs) {
-      sess.durationMs = currentElapsed + addMs;
-    } else {
-      sess.durationMs += addMs;
-    }
+    // Add whole half hours until there is time left, so billing stays in full steps
+    do { sess.durationMs += addMs; } while (sess.durationMs <= currentElapsed);
 
     // If extended past 30 minutes, switch billing basis cleanly to hourlyRate
     if (sess.type === '30m' && sess.durationMs > HALF_HOUR_MS) {
@@ -1513,7 +1520,7 @@ if (typeof window === 'undefined') {
       message: `الإجمالي المطلوب تحصيله: ${U.formatMoney(m.finalTotal, cur)} (اللعب: ${U.formatMoney(m.playCost, cur)}${m.unpaidFbTotal > 0 ? ` + الطلبات: ${U.formatMoney(m.unpaidFbTotal, cur)}` : ''}${m.discount > 0 ? ` - الخصم: ${U.formatMoney(m.discount, cur)}` : ''}). هل تريد تأكيد التحصيل وإغلاق الشاشة؟`,
       okLabel: 'نعم، تأكيد التحصيل',
       cancelLabel: 'إلغاء',
-      okVariant: 'success',
+      okVariant: 'primary',
       onConfirm: () => {
         const settleNow = Date.now();
         const finalMetrics = computeSessionMetrics(scr.session, settleNow);
@@ -1607,7 +1614,7 @@ if (typeof window === 'undefined') {
     }
 
     const itemName = $('ws-order-item-name').value.trim();
-    const requesterName = $('ws-order-requester').value.trim() || scr.session.clientName || '';
+    const requesterName = scr.session.clientName || '';
     const unitPrice = U.roundMoney($('ws-order-price').value);
     const qty = Math.max(1, parseInt($('ws-order-qty').value, 10) || 1);
 
@@ -1633,14 +1640,13 @@ if (typeof window === 'undefined') {
     });
 
     $('ws-order-item-name').value = '';
-    $('ws-order-requester').value = '';
     $('ws-order-price').value = '';
     $('ws-order-qty').value = '1';
     ui.wsSelectedMenuId = null;
 
     persist();
     AudioFX.playSoftChime('info');
-    showToast(`تمت إضافة "${itemName}" × ${qty}${requesterName ? ` (${requesterName})` : ''}`, 'success');
+    showToast(`تمت إضافة "${itemName}" × ${qty}`, 'success');
     renderWorkspaceMenu();
     renderWorkspaceOrders(scr);
     updateWorkspaceLive();
@@ -1712,7 +1718,7 @@ if (typeof window === 'undefined') {
 
     const tbody = $('ledger-table-body');
     if (!filtered.length) {
-      tbody.innerHTML = `<tr><td colspan="9" class="empty-state">لا توجد طلبات مطابقة في الوردية الحالية.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="8" class="empty-state">لا توجد طلبات مطابقة في الوردية الحالية.</td></tr>`;
       return;
     }
 
@@ -1724,7 +1730,6 @@ if (typeof window === 'undefined') {
           <tr>
             <td class="tabular-nums">${U.formatTime(o.createdAt)}</td>
             <td><strong>${U.escapeHtml(o.sourceLabel)}</strong></td>
-            <td>${U.escapeHtml(o.clientName)}</td>
             <td>${U.escapeHtml(o.itemName)}</td>
             <td class="tabular-nums">${o.qty}</td>
             <td class="tabular-nums">${U.formatMoney(o.unitPrice, currency())}</td>
@@ -1735,7 +1740,7 @@ if (typeof window === 'undefined') {
                 ? `<button type="button" class="mini-btn" data-ledger-toggle="${o.id}" data-ledger-screen="${o.screenId}">${isPaid ? 'إلغاء الدفع' : 'تحديد كمدفوع'}</button>`
                 : ''
               }
-              <button type="button" class="mini-btn mini-btn--danger" data-ledger-delete="${o.id}" data-ledger-screen="${o.screenId || ''}" data-ledger-source="${o.sourceType}">حذف</button>
+              <button type="button" class="trash-btn" data-ledger-delete="${o.id}" data-ledger-screen="${o.screenId || ''}" data-ledger-source="${o.sourceType}" title="حذف" aria-label="حذف الطلب">${TRASH_ICON}</button>
             </td>
           </tr>
         `;
@@ -1757,7 +1762,6 @@ if (typeof window === 'undefined') {
       ...state.menu.map((item) => `<option value="${item.id}">${U.escapeHtml(item.name)} (${U.formatMoney(item.price, currency())})</option>`)
     ].join('');
 
-    $('so-client-name').value = '';
     $('so-item-name').value = '';
     $('so-price').value = '0';
     $('so-qty').value = '1';
@@ -1772,7 +1776,7 @@ if (typeof window === 'undefined') {
     const unitPrice = Math.max(0, U.roundMoney($('so-price').value));
     const qty = Math.max(1, parseInt($('so-qty').value, 10) || 1);
     const payStatus = $('so-pay-status').value;
-    const clientName = $('so-client-name').value.trim();
+    const clientName = '';
 
     if (!itemName) {
       showToast('يرجى إدخال اسم الصنف.', 'warning');
@@ -1888,6 +1892,8 @@ if (typeof window === 'undefined') {
     $('set-currency').value = state.settings.currency;
     $('set-hourly-rate').value = String(currentHourlyRate());
     $('set-half-hour-rate').value = String(currentHalfHourRate());
+    $('set-multi-hourly').value = String(state.settings.multiHourlyRate);
+    $('set-multi-half').value = String(state.settings.multiHalfHourRate);
     $('set-fb-enabled').checked = Boolean(state.settings.foodModuleEnabled);
     $('set-screen-summary').textContent = `لديك حالياً ${state.screens.length} شاشة. يمكنك إضافة أو حذف الشاشات مباشرة من لوحة الشاشات الرئيسية.`;
 
@@ -1921,6 +1927,8 @@ if (typeof window === 'undefined') {
     state.settings.hourlyRate = hourlyRate;
     state.settings.halfHourRate = halfHourRate;
     state.settings.foodModuleEnabled = fbEnabled;
+    state.settings.multiHourlyRate = Math.max(0, U.roundMoney($('set-multi-hourly').value));
+    state.settings.multiHalfHourRate = Math.max(0, U.roundMoney($('set-multi-half').value));
 
     persist();
     syncHeaderAndModuleVisibility();
@@ -1943,7 +1951,7 @@ if (typeof window === 'undefined') {
     $('btn-cancel-menu-edit').hidden = true;
     $('menu-item-name').value = '';
     $('menu-item-price').value = '';
-    $('menu-item-category').value = 'مشروبات باردة';
+    $('menu-item-category').value = 'المأكولات';
   }
 
   function renderSettingsMenuTable() {
@@ -1959,8 +1967,8 @@ if (typeof window === 'undefined') {
           <td><span class="badge">${U.escapeHtml(item.category)}</span></td>
           <td><span class="price-edit-wrap">${priceInputHtml(item)}</span></td>
           <td>
-            <button type="button" class="mini-btn" data-edit-menu="${item.id}">تعديل</button>
-            <button type="button" class="mini-btn mini-btn--danger" data-delete-menu="${item.id}">حذف</button>
+            <button type="button" class="mini-btn" data-edit-menu="${item.id}" title="الإعدادات" aria-label="إعدادات الصنف">${GEAR_ICON}</button>
+            <button type="button" class="trash-btn" data-delete-menu="${item.id}" title="حذف" aria-label="حذف الصنف">${TRASH_ICON}</button>
           </td>
         </tr>
       `)
@@ -2014,6 +2022,10 @@ if (typeof window === 'undefined') {
         showToast(`تم حذف "${item.name}" من القائمة`, 'info');
       }
     });
+  }
+
+  function confirmOrderDelete(onConfirm) {
+    openConfirm({ title: 'حذف الطلب', message: 'هل أنت متأكد أنك تريد حذف هذا الصنف؟', okLabel: 'نعم، احذف', onConfirm });
   }
 
   /* ================= Backup Import / Export ================= */
@@ -2207,10 +2219,11 @@ if (typeof window === 'undefined') {
       const newHourly = Math.max(0, U.roundMoney(e.target.value));
       const newHalf = U.roundMoney(newHourly / 2);
 
-      state.settings.hourlyRate = newHourly;
-      state.settings.halfHourRate = newHalf;
-
       const scr = getScreenById(ui.activeScreenId);
+      const multi = (scr && scr.session ? scr.session.players : ui.wsPlayers) === 'multi';
+      state.settings[multi ? 'multiHourlyRate' : 'hourlyRate'] = newHourly;
+      state.settings[multi ? 'multiHalfHourRate' : 'halfHourRate'] = newHalf;
+
       if (scr && scr.session) {
         scr.session.hourlyRate = newHourly;
         scr.session.halfHourRate = newHalf;
@@ -2223,6 +2236,17 @@ if (typeof window === 'undefined') {
       renderDashboard(true);
     });
 
+    $$('#ws-players-group .segment-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        ui.wsPlayers = btn.dataset.players;
+        renderWorkspaceStatic();
+        updateWorkspaceLive();
+      });
+    });
+    $('set-multi-hourly').addEventListener('input', (e) => {
+      $('set-multi-half').value = String(U.roundMoney(Number(e.target.value) / 2));
+    });
+
     $$('#ws-session-type-group .segment-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         ui.wsDraftType = btn.dataset.sessionType;
@@ -2233,7 +2257,6 @@ if (typeof window === 'undefined') {
 
     $('ws-btn-start').addEventListener('click', () => startSession(ui.activeScreenId));
     $('ws-btn-pause').addEventListener('click', () => togglePauseSession(ui.activeScreenId));
-    $('ws-btn-add15').addEventListener('click', () => addTimeToSession(ui.activeScreenId, 15));
     $('ws-btn-add30').addEventListener('click', () => addTimeToSession(ui.activeScreenId, 30));
     $('ws-btn-switch').addEventListener('click', () => openSwitchScreenModal(ui.activeScreenId));
     $('ws-btn-settle').addEventListener('click', () => requestSettleSession(ui.activeScreenId));
@@ -2262,7 +2285,6 @@ if (typeof window === 'undefined') {
       $('ws-order-item-name').value = item.name;
       $('ws-order-price').value = String(item.price);
       renderWorkspaceMenu();
-      $('ws-order-requester').focus();
     });
 
     // Auto-fill price when choosing an item via the datalist dropdown
@@ -2315,12 +2337,15 @@ if (typeof window === 'undefined') {
 
       const delBtn = e.target.closest('[data-delete-order]');
       if (delBtn) {
-        scr.session.orders = (scr.session.orders || []).filter((o) => o.id !== delBtn.dataset.deleteOrder);
-        persist();
-        renderWorkspaceOrders(scr);
-        updateWorkspaceLive();
-        renderDashboard(true);
-        showToast('تم حذف الطلب', 'info');
+        confirmOrderDelete(() => {
+          if (!scr.session) return;
+          scr.session.orders = (scr.session.orders || []).filter((o) => o.id !== delBtn.dataset.deleteOrder);
+          persist();
+          renderWorkspaceOrders(scr);
+          updateWorkspaceLive();
+          renderDashboard(true);
+          showToast('تم حذف الطلب', 'info');
+        });
       }
     });
 
@@ -2367,7 +2392,7 @@ if (typeof window === 'undefined') {
       }
 
       const delBtn = e.target.closest('[data-ledger-delete]');
-      if (delBtn) {
+      if (delBtn) confirmOrderDelete(() => {
         const source = delBtn.dataset.ledgerSource;
         const orderId = delBtn.dataset.ledgerDelete;
         if (source === 'screen') {
@@ -2382,7 +2407,7 @@ if (typeof window === 'undefined') {
         renderLedgerView();
         renderDashboard(true);
         showToast('تم حذف الطلب', 'info');
-      }
+      });
     });
 
     // === History View ===
@@ -2513,12 +2538,22 @@ if (typeof window === 'undefined') {
 
   function initTheme() {
     applyTheme();
-    $('btn-bg-theme').addEventListener('click', () => {
-      themeIndex = (themeIndex + 1) % THEMES.length;
+    const list = $('theme-choices');
+    const render = () => {
+      list.innerHTML = THEMES.map((t, i) => `
+        <button type="button" class="filter-pill ${i === themeIndex ? 'is-active' : ''}" data-theme-index="${i}" aria-pressed="${i === themeIndex}">
+          <span class="theme-swatch" style="background:${t.vars[1]}"></span>${t.name}
+        </button>`).join('');
+    };
+    list.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-theme-index]');
+      if (!btn) return;
+      themeIndex = Number(btn.dataset.themeIndex);
       write(THEME_KEY, String(themeIndex));
       applyTheme();
-      $('btn-bg-theme').title = `لون الخلفية: ${THEMES[themeIndex].name}`;
+      render();
     });
+    render();
   }
 
   /* ---------- Trial and subscription gate ----------
@@ -2658,7 +2693,11 @@ if (typeof window === 'undefined') {
 
   function registerWorker() {
     if (!('serviceWorker' in navigator) || !/^https?:$/.test(global.location.protocol)) return;
-    navigator.serviceWorker.register('./app.js').catch((err) => console.warn('Service worker unavailable:', err));
+    // GitHub Pages / Vercel: keep the three files in one folder; the relative path then works in any sub-path.
+    // Browsers reject Blob service workers, so the fallback is to carry on without one.
+    try {
+      navigator.serviceWorker.register('./app.js').catch((err) => console.warn('Service worker unavailable:', err));
+    } catch (err) { console.warn('Service worker unavailable:', err); }
   }
 
   function initPwa() {

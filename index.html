@@ -21,10 +21,6 @@
           <h1 id="header-lounge-name">صالة بلايستيشن برو</h1>
           <div class="brand-meta">
             <span class="shift-pill" id="header-shift-pill">الوردية #1</span>
-            <span class="offline-pill" title="يعمل محلياً بالكامل بدون إنترنت">
-              <span class="offline-dot"></span>
-              محلي 100%
-            </span>
           </div>
         </div>
       </div>
@@ -66,9 +62,6 @@
       <div class="header-actions">
         <button type="button" class="license-pill tabular-nums" id="license-pill" title="الاشتراك والتفعيل"></button>
         <button type="button" class="btn btn--primary btn--sm" id="btn-install">تثبيت كبرنامج</button>
-        <button type="button" class="icon-btn" id="btn-bg-theme" title="تغيير لون الخلفية" aria-label="تغيير لون الخلفية">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3s7 7.4 7 11.5a7 7 0 0 1-14 0C5 10.4 12 3 12 3z"/></svg>
-        </button>
         <div class="live-clock tabular-nums" id="header-clock" aria-label="الوقت الحالي">--:--:--</div>
 
         <button type="button" class="icon-btn" id="btn-sound-toggle" title="كتم / تفعيل صوت التنبيهات" aria-pressed="false">
@@ -117,7 +110,7 @@
         </div>
         <div class="kpi-card kpi-card--revenue">
           <div class="kpi-label">إيرادات الوردية الحالية</div>
-          <div class="kpi-value tabular-nums" id="kpi-shift-revenue">0.00</div>
+          <div class="kpi-value tabular-nums" id="kpi-shift-revenue">0</div>
           <div class="kpi-sub" id="kpi-shift-sub">0 جلسة مكتملة</div>
         </div>
       </div>
@@ -189,12 +182,12 @@
         </div>
         <div class="kpi-card kpi-card--warning">
           <div class="kpi-label">مضاف للفواتير (لم يُدفع بعد)</div>
-          <div class="kpi-value tabular-nums" id="ledger-unpaid-total">0.00</div>
+          <div class="kpi-value tabular-nums" id="ledger-unpaid-total">0</div>
           <div class="kpi-sub">على الشاشات النشطة الآن</div>
         </div>
         <div class="kpi-card kpi-card--available">
           <div class="kpi-label">مدفوع فوراً / مُحصّل</div>
-          <div class="kpi-value tabular-nums" id="ledger-paid-total">0.00</div>
+          <div class="kpi-value tabular-nums" id="ledger-paid-total">0</div>
           <div class="kpi-sub">ضمن إيرادات الوردية الحالية</div>
         </div>
       </div>
@@ -216,17 +209,14 @@
           </div>
           <div class="field field--menu-price">
             <label for="ledger-menu-price">السعر</label>
-            <input type="number" id="ledger-menu-price" class="input input--sm tabular-nums" min="0" step="0.5" placeholder="0" />
+            <input type="number" id="ledger-menu-price" class="input input--sm tabular-nums" min="0" step="1" placeholder="0" />
           </div>
           <div class="field field--menu-cat">
             <label for="ledger-menu-cat">القسم</label>
             <select id="ledger-menu-cat" class="input input--sm">
-              <option value="سناكس">المأكولات (سناكس)</option>
-              <option value="مأكولات">المأكولات</option>
-              <option value="مشروبات باردة">المشروبات (باردة)</option>
-              <option value="مشروبات ساخنة">المشروبات (ساخنة)</option>
-              <option value="مشروبات">المشروبات</option>
-            </select>
+<option value="المأكولات">المأكولات</option>
+<option value="المشروبات">المشروبات</option>
+</select>
           </div>
           <button type="button" class="btn btn--primary btn--sm" id="btn-ledger-add-menu">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
@@ -272,7 +262,6 @@
               <tr>
                 <th>الوقت</th>
                 <th>الشاشة / الجهة</th>
-                <th>العميل</th>
                 <th>الصنف</th>
                 <th>الكمية</th>
                 <th>سعر الوحدة</th>
@@ -297,7 +286,7 @@
       <div class="summary-grid">
         <div class="summary-card">
           <div class="summary-label">إجمالي إيراد الوردية</div>
-          <div class="summary-value tabular-nums" id="hist-total-revenue">0.00</div>
+          <div class="summary-value tabular-nums" id="hist-total-revenue">0</div>
         </div>
         <div class="summary-card">
           <div class="summary-label">عدد الجلسات المنتهية</div>
@@ -377,27 +366,34 @@
             <div class="ws-rate-field">
               <label for="ws-hourly-rate-input">سعر الساعة</label>
               <div class="ws-rate-input-wrap">
-                <input type="number" id="ws-hourly-rate-input" class="input input--sm tabular-nums" min="0" step="0.5" value="30" />
+                <input type="number" id="ws-hourly-rate-input" class="input input--sm tabular-nums" min="0" step="1" value="30" />
                 <span class="ws-rate-unit" id="ws-rate-currency">ج.م</span>
               </div>
             </div>
             <div class="ws-rate-summary">
               <span class="muted text-sm">سعر نص الساعة</span>
-              <strong class="tabular-nums" id="ws-half-rate-display">15.00 ج.م</strong>
+              <strong class="tabular-nums" id="ws-half-rate-display">15 ج.م</strong>
             </div>
           </div>
 
           <!-- Session Type Selector (Visible when idle) -->
-          <div class="field" id="ws-session-type-group">
+          <div class="field" id="ws-players-group">
+<label>عدد اللاعبين</label>
+<div class="segment-group">
+<button type="button" class="segment-btn is-active" data-players="single">فردي</button>
+<button type="button" class="segment-btn" data-players="multi">زوجي / متعدد</button>
+</div>
+</div>
+<div class="field" id="ws-session-type-group">
             <label>نوع الجلسة</label>
             <div class="segment-group">
               <button type="button" class="segment-btn is-active" data-session-type="30m">
                 <span class="seg-title">30 دقيقة</span>
-                <span class="seg-rate tabular-nums" id="ws-type-rate-30">15.00 ج.م</span>
+                <span class="seg-rate tabular-nums" id="ws-type-rate-30">15 ج.م</span>
               </button>
               <button type="button" class="segment-btn" data-session-type="60m">
                 <span class="seg-title">ساعة واحدة</span>
-                <span class="seg-rate tabular-nums" id="ws-type-rate-60">30.00 ج.م</span>
+                <span class="seg-rate tabular-nums" id="ws-type-rate-60">30 ج.م</span>
               </button>
               <button type="button" class="segment-btn" data-session-type="open">
                 <span class="seg-title">وقت مفتوح</span>
@@ -423,10 +419,6 @@
                 <span id="ws-pause-label">إيقاف مؤقت</span>
               </button>
 
-              <button type="button" class="btn btn--secondary" id="ws-btn-add15" title="تمديد المؤقت 15 دقيقة">
-                +15 د
-              </button>
-
               <button type="button" class="btn btn--secondary" id="ws-btn-add30" title="تمديد المؤقت 30 دقيقة">
                 +30 د
               </button>
@@ -446,26 +438,26 @@
             <div class="bill-card__title">ملخص الحساب المباشر</div>
             <div class="bill-row">
               <span>تكلفة اللعب</span>
-              <strong class="tabular-nums" id="ws-bill-play">0.00</strong>
+              <strong class="tabular-nums" id="ws-bill-play">0</strong>
             </div>
             <div class="bill-row" id="ws-bill-fb-row">
               <span>طلبات غير مدفوعة (مضافة للفاتورة)</span>
-              <strong class="tabular-nums" id="ws-bill-fb-unpaid">0.00</strong>
+              <strong class="tabular-nums" id="ws-bill-fb-unpaid">0</strong>
             </div>
             <div class="bill-row bill-row--subtle" id="ws-bill-fb-paid-row" hidden>
               <span>طلبات مدفوعة مسبقاً (لا تُضاف)</span>
-              <span class="tabular-nums" id="ws-bill-fb-paid">0.00</span>
+              <span class="tabular-nums" id="ws-bill-fb-paid">0</span>
             </div>
             <div class="bill-row bill-row--discount">
               <label for="ws-discount-input">خصم اختياري</label>
               <div class="discount-input-wrap">
-                <input type="number" id="ws-discount-input" class="input input--sm tabular-nums" min="0" step="0.5" value="0" aria-label="قيمة الخصم" />
+                <input type="number" id="ws-discount-input" class="input input--sm tabular-nums" min="0" step="1" value="0" aria-label="قيمة الخصم" />
               </div>
             </div>
             <div class="bill-divider"></div>
             <div class="bill-row bill-row--total">
               <span>الإجمالي النهائي</span>
-              <strong class="tabular-nums bill-total-value" id="ws-bill-total">0.00</strong>
+              <strong class="tabular-nums bill-total-value" id="ws-bill-total">0</strong>
             </div>
 
             <button type="button" class="btn btn--success btn--lg btn--block" id="ws-btn-settle" hidden>
@@ -497,16 +489,12 @@
                   <input type="text" id="ws-order-item-name" class="input input--sm" list="ws-menu-datalist" placeholder="اختر من القائمة أو اكتب صنفاً..." autocomplete="off" />
                   <datalist id="ws-menu-datalist"></datalist>
                 </div>
-                <div class="field">
-                  <label for="ws-order-requester">اسم طالب الطلب</label>
-                  <input type="text" id="ws-order-requester" class="input input--sm" placeholder="مثال: أحمد، محمد..." maxlength="50" />
-                </div>
               </div>
 
               <div class="field-row">
                 <div class="field field--price">
                   <label for="ws-order-price">السعر</label>
-                  <input type="number" id="ws-order-price" class="input input--sm tabular-nums" min="0" step="0.5" placeholder="0" />
+                  <input type="number" id="ws-order-price" class="input input--sm tabular-nums" min="0" step="1" placeholder="0" />
                 </div>
                 <div class="field field--qty">
                   <label for="ws-order-qty">الكمية</label>
@@ -590,19 +578,27 @@
             </div>
           </div>
 
+          <h3 class="sub-heading">لون الخلفية</h3>
+          <div class="theme-choices" id="theme-choices" role="group" aria-label="لون الخلفية"></div>
+
           <h3 class="sub-heading">التسعيرة الموحدة</h3>
           <div class="form-grid">
             <div class="field">
               <label for="set-hourly-rate">سعر الساعة</label>
-              <input type="number" id="set-hourly-rate" class="input tabular-nums" min="0" step="0.5" value="30" />
+              <input type="number" id="set-hourly-rate" class="input tabular-nums" min="0" step="1" value="30" />
             </div>
             <div class="field">
               <label for="set-half-hour-rate">سعر نص الساعة (يُحسب تلقائياً كنصف الساعة)</label>
-              <input type="number" id="set-half-hour-rate" class="input tabular-nums" min="0" step="0.5" value="15" />
+              <input type="number" id="set-half-hour-rate" class="input tabular-nums" min="0" step="1" value="15" />
             </div>
           </div>
 
-          <div class="toggle-card">
+          <h3 class="sub-heading">تسعيرة اللعب المتعدد</h3>
+<div class="form-grid">
+<div class="field"><label for="set-multi-hourly">سعر الساعة (متعدد)</label><input type="number" id="set-multi-hourly" class="input tabular-nums" min="0" step="1" /></div>
+<div class="field"><label for="set-multi-half">سعر نص الساعة (متعدد)</label><input type="number" id="set-multi-half" class="input tabular-nums" min="0" step="1" /></div>
+</div>
+<div class="toggle-card">
             <div>
               <strong>وحدة المأكولات والمشروبات</strong>
               <p class="muted text-sm">قم بإيقافها إذا كانت الصالة مخصصة للعب فقط بدون كافيتريا</p>
@@ -629,16 +625,14 @@
               </div>
               <div class="field">
                 <label for="menu-item-price">السعر</label>
-                <input type="number" id="menu-item-price" class="input tabular-nums" min="0" step="0.5" placeholder="0" />
+                <input type="number" id="menu-item-price" class="input tabular-nums" min="0" step="1" placeholder="0" />
               </div>
               <div class="field">
                 <label for="menu-item-category">التصنيف</label>
                 <select id="menu-item-category" class="input">
-                  <option value="مشروبات باردة">مشروبات باردة</option>
-                  <option value="مشروبات ساخنة">مشروبات ساخنة</option>
-                  <option value="سناكس">سناكس</option>
-                  <option value="أخرى">أخرى</option>
-                </select>
+<option value="المأكولات">المأكولات</option>
+<option value="المشروبات">المشروبات</option>
+</select>
               </div>
             </div>
             <div class="header-btn-group">
@@ -734,10 +728,6 @@
           <select id="so-target-screen" class="input"></select>
         </div>
         <div class="field">
-          <label for="so-client-name">اسم العميل</label>
-          <input type="text" id="so-client-name" class="input" placeholder="اختياري..." />
-        </div>
-        <div class="field">
           <label for="so-menu-select">اختر من القائمة</label>
           <select id="so-menu-select" class="input"></select>
         </div>
@@ -748,7 +738,7 @@
           </div>
           <div class="field">
             <label for="so-price">سعر الوحدة</label>
-            <input type="number" id="so-price" class="input tabular-nums" min="0" step="0.5" value="0" />
+            <input type="number" id="so-price" class="input tabular-nums" min="0" step="1" value="0" />
           </div>
         </div>
         <div class="form-grid">
